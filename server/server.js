@@ -33,7 +33,11 @@ app.use(
       }
 
       const isLocalhostOrigin = /^https?:\/\/(localhost|127\.0\.0\.1)(:\d+)?$/.test(origin);
-      if (allowedOrigins.includes(origin) || (isDevelopment && isLocalhostOrigin)) {
+      if (
+        allowedOrigins.length === 0 ||
+        allowedOrigins.includes(origin) ||
+        (isDevelopment && isLocalhostOrigin)
+      ) {
         return callback(null, true);
       }
 
