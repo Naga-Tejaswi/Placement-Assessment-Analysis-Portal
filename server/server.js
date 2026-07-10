@@ -74,19 +74,31 @@ app.get('/api/health', (req, res) => {
 
 // Serve frontend build in production or when available
 const clientBuildPath = path.join(__dirname, '..', 'client', 'dist');
+app.use('/assets', (req, res, next) => {
+  console.log(`[STATIC ASSET] ${req.method} ${req.originalUrl}`);
+  next();
+});
 app.use('/assets', express.static(path.join(clientBuildPath, 'assets'), { fallthrough: false }));
-app.use(express.static(clientBuildPath, { fallthrough: false }));
+app.use(express.static(clientBuildPath, { fallthrough: true }));
 
 // Serve frontend for all non-API routes
 app.get('*', (req, res, next) => {
   if (req.path.startsWith('/api')) {
     return res.status(404).json({ success: false, message: 'Route not found' });
   }
+  res.setHeader('Cache-Control', 'no-store, no-cache, must-revalidate, proxy-revalidate');
   res.sendFile(path.resolve(clientBuildPath, 'index.html'), (err) => {
     if (err) {
+      console.error('[SPA FALLBACK] sendFile error:', err);
       next(err);
     }
   });
+});
+
+// Global error logger for any uncaught server errors
+app.use((err, req, res, next) => {
+  console.error('[GLOBAL ERROR]', req.method, req.originalUrl, err);
+  next(err);
 });
 
 // Error handling middleware
