@@ -51,11 +51,6 @@ app.use(express.urlencoded({ limit: '50mb', extended: true }));
 // Serve uploads folder
 app.use('/uploads', express.static('uploads'));
 
-// Serve frontend build in production or when available
-const clientBuildPath = path.join(__dirname, '..', 'client', 'dist');
-app.use('/assets', express.static(path.join(clientBuildPath, 'assets')));
-app.use(express.static(clientBuildPath));
-
 // Connect to MongoDB
 connectDB();
 
@@ -77,16 +72,21 @@ app.get('/api/health', (req, res) => {
   res.json({ status: 'Server is running', timestamp: new Date() });
 });
 
-// Explicit static route for built assets
-app.use('/assets', express.static(path.join(clientBuildPath, 'assets')));
-app.use(express.static(clientBuildPath));
+// Serve frontend build in production or when available
+const clientBuildPath = path.join(__dirname, '..', 'client', 'dist');
+app.use('/assets', express.static(path.join(clientBuildPath, 'assets'), { fallthrough: false }));
+app.use(express.static(clientBuildPath, { fallthrough: false }));
 
 // Serve frontend for all non-API routes
-app.get('*', (req, res) => {
+app.get('*', (req, res, next) => {
   if (req.path.startsWith('/api')) {
     return res.status(404).json({ success: false, message: 'Route not found' });
   }
-  res.sendFile(path.resolve(clientBuildPath, 'index.html'));
+  res.sendFile(path.resolve(clientBuildPath, 'index.html'), (err) => {
+    if (err) {
+      next(err);
+    }
+  });
 });
 
 // Error handling middleware
