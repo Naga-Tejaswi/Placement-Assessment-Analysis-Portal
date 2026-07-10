@@ -76,9 +76,16 @@ app.get('/api/health', (req, res) => {
   res.json({ status: 'Server is running', timestamp: new Date() });
 });
 
-// Serve frontend for all other routes
+// Explicit static route for built assets
+app.use('/assets', express.static(path.join(clientBuildPath, 'assets')));
+app.use(express.static(clientBuildPath));
+
+// Serve frontend for all non-API routes
 app.get('*', (req, res) => {
-  res.sendFile(path.join(clientBuildPath, 'index.html'));
+  if (req.path.startsWith('/api')) {
+    return res.status(404).json({ success: false, message: 'Route not found' });
+  }
+  res.sendFile(path.resolve(clientBuildPath, 'index.html'));
 });
 
 // Error handling middleware
