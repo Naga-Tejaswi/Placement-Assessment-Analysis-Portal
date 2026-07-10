@@ -1,0 +1,20 @@
+<svg width="160" height="120" viewBox="0 0 160 120" fill="none" xmlns="http://www.w3.org/2000/svg">
+  <defs>
+    <linearGradient id="sunGradient" x1="80" y1="0" x2="80" y2="120" gradientUnits="userSpaceOnUse">
+      <stop stop-color="#FEC02F" />
+      <stop offset="1" stop-color="#F48F00" />
+    </linearGradient>
+  </defs>
+  <circle cx="80" cy="30" r="22" fill="url(#sunGradient)" />
+  <path d="M60 20L80 0L100 20" fill="#FEC02F" opacity="0.9" />
+  <path d="M80 56C90 56 98 48 98 38C98 28 90 20 80 20C70 20 62 28 62 38C62 48 70 56 80 56Z" fill="#fff" opacity="0.18" />
+  <path d="M16 42H144L132 58H28L16 42Z" fill="#17336D" />
+  <path d="M24 58H136L124 74H36L24 58Z" fill="#17336D" />
+  <path d="M36 74H124L112 90H48L36 74Z" fill="#2F7F2F" />
+  <path d="M16 90H144L132 106H28L16 90Z" fill="#7D3A1F" />
+  <text x="80" y="52" text-anchor="middle" font-family="Arial, sans-serif" font-size="10" font-weight="700" fill="#ffffff">EDUCATION</text>
+  <text x="80" y="68" text-anchor="middle" font-family="Arial, sans-serif" font-size="10" font-weight="700" fill="#ffffff">EDUCATION</text>
+  <text x="80" y="86" text-anchor="middle" font-family="Arial, sans-serif" font-size="10" font-weight="700" fill="#ffffff">SYMBIOSIS</text>
+  <text x="80" y="104" text-anchor="middle" font-family="Arial, sans-serif" font-size="10" font-weight="700" fill="#ffffff">INDUSTRY</text>
+  <text x="80" y="118" text-anchor="middle" font-family="Arial, sans-serif" font-size="7" fill="#ffffff">Placement Assessment Analysis</text>
+</svg>

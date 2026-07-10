@@ -1,0 +1,305 @@
+import Student from '../models/Student.js';
+import WeeklyAssessment from '../models/WeeklyAssessment.js';
+import AdminActivityLog from '../models/AdminActivityLog.js';
+import { updateRanksForWeek, getRemarks } from './rankingService.js';
+import { sendNotificationEmail } from './emailService.js';
+
+// Add new student
+export const addStudent = async (studentData, adminId) => {
+  try {
+    const existingStudent = await Student.findOne({
+      $or: [{ email: studentData.email }, { rollNumber: studentData.rollNumber }],
+    });
+
+    if (existingStudent) {
+      throw new Error('Student with this email or roll number already exists');
+    }
+
+    const student = new Student(studentData);
+    await student.save();
+
+    // Log activity (include adminId only when present)
+    {
+      const logPayload = {
+        action: 'ADD_STUDENT',
+        targetId: student._id,
+        details: { name: student.name, email: student.email },
+      };
+      if (adminId) logPayload.adminId = adminId;
+      await AdminActivityLog.create(logPayload);
+    }
+
+    return student;
+  } catch (error) {
+    console.error('Error adding student:', error);
+    throw error;
+  }
+};
+
+// Update student
+export const updateStudent = async (studentId, updateData, adminId) => {
+  try {
+    const student = await Student.findByIdAndUpdate(studentId, updateData, {
+      new: true,
+      runValidators: true,
+    });
+
+    if (!student) {
+      throw new Error('Student not found');
+    }
+
+    // Log activity (include adminId only when present)
+    {
+      const logPayload = {
+        action: 'UPDATE_STUDENT',
+        targetId: student._id,
+        details: updateData,
+      };
+      if (adminId) logPayload.adminId = adminId;
+      await AdminActivityLog.create(logPayload);
+    }
+
+    return student;
+  } catch (error) {
+    console.error('Error updating student:', error);
+    throw error;
+  }
+};
+
+// Delete student
+export const deleteStudent = async (studentId, adminId) => {
+  try {
+    const student = await Student.findByIdAndDelete(studentId);
+
+    if (!student) {
+      throw new Error('Student not found');
+    }
+
+    // Delete all assessments for this student
+    await WeeklyAssessment.deleteMany({ studentId });
+
+    // Log activity (include adminId only when present)
+    {
+      const logPayload = {
+        action: 'DELETE_STUDENT',
+        targetId: studentId,
+        details: { name: student.name, email: student.email },
+      };
+      if (adminId) logPayload.adminId = adminId;
+      await AdminActivityLog.create(logPayload);
+    }
+
+    return student;
+  } catch (error) {
+    console.error('Error deleting student:', error);
+    throw error;
+  }
+};
+
+// Get all students with filters and pagination
+export const getAllStudents = async (filters = {}, page = 1, limit = 10) => {
+  try {
+    const query = {};
+
+    if (filters.branch) query.branch = filters.branch;
+    if (filters.year) query.year = filters.year;
+    if (filters.section) query.section = filters.section;
+    if (filters.search) {
+      query.$or = [
+        { name: { $regex: filters.search, $options: 'i' } },
+        { email: { $regex: filters.search, $options: 'i' } },
+        { rollNumber: { $regex: filters.search, $options: 'i' } },
+      ];
+    }
+
+    if (filters.attempted) {
+      const attemptedStudentIds = await WeeklyAssessment.distinct('studentId');
+      if (filters.attempted === 'attempted') {
+        query._id = { $in: attemptedStudentIds };
+      } else if (filters.attempted === 'unattempted') {
+        query._id = { $nin: attemptedStudentIds };
+      }
+    }
+
+    const skip = (page - 1) * limit;
+    const students = await Student.find(query).skip(skip).limit(limit).sort({
+      createdAt: -1,
+    });
+
+    const total = await Student.countDocuments(query);
+
+    return {
+      students,
+      pagination: {
+        total,
+        page,
+        limit,
+        pages: Math.ceil(total / limit),
+      },
+    };
+  } catch (error) {
+    console.error('Error getting students:', error);
+    throw error;
+  }
+};
+
+export const getStudentsForExport = async (filters = {}) => {
+  try {
+    const query = {};
+
+    if (filters.branch) query.branch = filters.branch;
+    if (filters.year) query.year = filters.year;
+    if (filters.section) query.section = filters.section;
+    if (filters.search) {
+      query.$or = [
+        { name: { $regex: filters.search, $options: 'i' } },
+        { email: { $regex: filters.search, $options: 'i' } },
+        { rollNumber: { $regex: filters.search, $options: 'i' } },
+      ];
+    }
+
+    if (filters.attempted) {
+      const attemptedStudentIds = await WeeklyAssessment.distinct('studentId');
+      if (filters.attempted === 'attempted') {
+        query._id = { $in: attemptedStudentIds };
+      } else if (filters.attempted === 'unattempted') {
+        query._id = { $nin: attemptedStudentIds };
+      }
+    }
+
+    const students = await Student.find(query).sort({ createdAt: -1 });
+    return students;
+  } catch (error) {
+    console.error('Error getting students for export:', error);
+    throw error;
+  }
+};
+
+// Add or update marks
+export const submitAssessment = async (assessmentData, adminId) => {
+  try {
+    const student = await Student.findById(assessmentData.studentId);
+    if (!student) {
+      throw new Error('Student not found');
+    }
+
+    let assessment = await WeeklyAssessment.findOne({
+      studentId: assessmentData.studentId,
+      week: assessmentData.week,
+    });
+
+    if (assessment) {
+      // Update existing
+      assessment.aptitude = assessmentData.aptitude || assessment.aptitude;
+      assessment.verbal = assessmentData.verbal || assessment.verbal;
+      assessment.coding = assessmentData.coding || assessment.coding;
+      // Use manual total if provided, otherwise compute average
+      if (assessmentData.total !== undefined && assessmentData.total !== null) {
+        assessment.total = Number(assessmentData.total);
+      } else {
+        assessment.total = (assessment.aptitude + assessment.verbal + assessment.coding) / 3;
+      }
+      assessment.percentage = assessment.total;
+      assessment.remarks = getRemarks(assessment.total);
+      assessment.submittedBy = adminId;
+      assessment.submittedDate = new Date();
+    } else {
+      // Create new
+      const computedTotal =
+        assessmentData.total !== undefined && assessmentData.total !== null
+          ? Number(assessmentData.total)
+          : (assessmentData.aptitude + assessmentData.verbal + assessmentData.coding) / 3;
+
+      assessment = new WeeklyAssessment({
+        studentId: assessmentData.studentId,
+        week: assessmentData.week,
+        aptitude: assessmentData.aptitude,
+        verbal: assessmentData.verbal,
+        coding: assessmentData.coding,
+        total: computedTotal,
+        percentage: computedTotal,
+        remarks: getRemarks(computedTotal),
+        submittedBy: adminId,
+      });
+    }
+
+    await assessment.save();
+
+    // Update ranks for the week
+    await updateRanksForWeek(assessmentData.week);
+
+    // Send email notification
+    await sendNotificationEmail(
+      student.email,
+      student.name,
+      assessmentData.week,
+      assessment.total
+    );
+
+    // Log activity (include adminId only when present)
+    {
+      const logPayload = {
+        action: assessment ? 'UPDATE_MARKS' : 'ADD_MARKS',
+        targetId: assessmentData.studentId,
+        details: {
+          week: assessmentData.week,
+          marks: assessment.total,
+        },
+      };
+      if (adminId) logPayload.adminId = adminId;
+      await AdminActivityLog.create(logPayload);
+    }
+
+    return assessment;
+  } catch (error) {
+    console.error('Error submitting assessment:', error);
+    throw error;
+  }
+};
+
+// Get rankings
+export const getRankings = async (week, filters = {}) => {
+  try {
+    const query = { week };
+
+    const assessments = await WeeklyAssessment.find(query)
+      .populate('studentId')
+      .sort({ total: -1 });
+
+    if (assessments.length === 0) {
+      return [];
+    }
+
+    let filteredAssessments = assessments;
+
+    if (filters.branch) {
+      filteredAssessments = filteredAssessments.filter(
+        (a) => a.studentId.branch === filters.branch
+      );
+    }
+    if (filters.year) {
+      filteredAssessments = filteredAssessments.filter(
+        (a) => a.studentId.year === filters.year
+      );
+    }
+
+    return filteredAssessments.map((assessment, index) => ({
+      rank: index + 1,
+      studentId: assessment.studentId._id,
+      name: assessment.studentId.name,
+      email: assessment.studentId.email,
+      rollNumber: assessment.studentId.rollNumber,
+      branch: assessment.studentId.branch,
+      year: assessment.studentId.year,
+      section: assessment.studentId.section,
+      total: assessment.total,
+      aptitude: assessment.aptitude,
+      verbal: assessment.verbal,
+      coding: assessment.coding,
+      remarks: assessment.remarks,
+    }));
+  } catch (error) {
+    console.error('Error getting rankings:', error);
+    throw error;
+  }
+};

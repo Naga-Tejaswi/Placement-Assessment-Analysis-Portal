@@ -1,0 +1,51 @@
+# Environment variables
+.env
+.env.*
+.env.local
+.env.production
+.env.*.local
+
+# Node dependencies
+node_modules/
+client/node_modules/
+server/node_modules/
+
+# Package manager files
+npm-debug.log*
+yarn-debug.log*
+yarn-error.log*
+pnpm-debug.log*
+package-lock.json
+yarn.lock
+pnpm-lock.yaml
+
+# Build outputs
+dist/
+build/
+.client-dist/
+.server-dist/
+.next/
+.vite/
+coverage/
+
+# Project artifacts
+server/uploads/
+uploads/
+.cache/
+
+# Logs
+logs/
+*.log
+
+# IDE / editor
+.vscode/
+.idea/
+*.swp
+*.swo
+*~
+.DS_Store
+Thumbs.db
+
+# OS
+*.tmp
+*.temp
