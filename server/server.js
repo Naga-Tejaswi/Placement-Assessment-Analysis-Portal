@@ -53,6 +53,7 @@ app.use('/uploads', express.static('uploads'));
 
 // Serve frontend build in production or when available
 const clientBuildPath = path.join(__dirname, '..', 'client', 'dist');
+app.use('/assets', express.static(path.join(clientBuildPath, 'assets')));
 app.use(express.static(clientBuildPath));
 
 // Connect to MongoDB
@@ -87,9 +88,6 @@ app.get('*', (req, res) => {
   }
   res.sendFile(path.resolve(clientBuildPath, 'index.html'));
 });
-
-// Error handling middleware
-app.use(errorHandler);
 
 // Error handling middleware
 app.use(errorHandler);
