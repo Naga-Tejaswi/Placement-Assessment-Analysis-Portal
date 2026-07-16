@@ -4,9 +4,11 @@ import { Card } from '../../components/common/FormElements';
 import { LoadingSkeleton } from '../../components/common/LoadingSkeleton';
 import { useToast } from '../../hooks/useToast';
 import { getRankings } from '../../services/authService';
+import api from '../../services/api';
 import { Trophy, Target, Download, Trash2 } from 'lucide-react';
 import { deleteAssessment } from '../../services/authService';
 import { Badge } from '../../components/common/FormElements';
+import { sortWeeks } from '../../utils/weekUtils';
 import {
   BarChart,
   Bar,
@@ -21,19 +23,71 @@ export const AdminRankings = () => {
   const [rankings, setRankings] = useState([]);
   const [loading, setLoading] = useState(true);
   const [selectedWeek, setSelectedWeek] = useState('Week 1');
+  const [selectedYear, setSelectedYear] = useState('');
+  const [selectedBranch, setSelectedBranch] = useState('');
+  const [selectedSection, setSelectedSection] = useState('');
+  const [filterOptions, setFilterOptions] = useState({
+    branches: [],
+    years: [],
+    sections: [],
+  });
+  const [selectedTop, setSelectedTop] = useState('');
+  const [weeks, setWeeks] = useState(['Week 1']);
   const { addToast } = useToast();
 
-  const weeks = ['Week 1', 'Week 2', 'Week 3', 'Grand Test'];
+  const topOptions = [
+    { label: 'All', value: '' },
+    { label: 'Top 10', value: '10' },
+    { label: 'Top 50', value: '50' },
+    { label: 'Top 100', value: '100' },
+  ];
+
+  const getDisplayedRankings = () => {
+    if (!selectedTop) return rankings;
+    const n = parseInt(selectedTop, 10);
+    if (Number.isNaN(n) || n <= 0) return rankings;
+    return rankings.slice(0, n);
+  };
+
+  useEffect(() => {
+    fetchAvailableWeeks();
+  }, []);
 
   useEffect(() => {
     fetchRankings();
-  }, [selectedWeek]);
+  }, [selectedWeek, selectedYear, selectedBranch, selectedSection]);
+
+  const fetchAvailableWeeks = async () => {
+    try {
+      const response = await api.get('/admin/submission-windows');
+      const availableWeeks = sortWeeks((response.data.windows || []).map((window) => window.week));
+      const nextWeeks = availableWeeks.length > 0 ? availableWeeks : ['Week 1'];
+      setWeeks(nextWeeks);
+      if (!nextWeeks.includes(selectedWeek)) {
+        setSelectedWeek(nextWeeks[0]);
+      }
+    } catch (error) {
+      addToast(error.response?.data?.message || 'Failed to load available weeks', 'error');
+    }
+  };
 
   const fetchRankings = async () => {
     try {
       setLoading(true);
-      const response = await getRankings({ week: selectedWeek });
-      setRankings(response.data.rankings);
+      const response = await getRankings({
+        week: selectedWeek,
+        year: selectedYear || undefined,
+        branch: selectedBranch || undefined,
+        section: selectedSection || undefined,
+      });
+      const rankedStudents = response.data.rankings || [];
+      setRankings(rankedStudents);
+      // Use fixed options as requested
+      setFilterOptions({
+        branches: ['CSE', 'ECE', 'IT', 'EEE', 'MECH', 'AIDS', 'AIML', 'CIVIL'],
+        years: ['1', '2', '3', '4'],
+        sections: ['A', 'B', 'C', 'D', 'E', 'F', 'G'],
+      });
     } catch (error) {
       addToast(
         error.response?.data?.message || 'Failed to load rankings',
@@ -52,14 +106,15 @@ export const AdminRankings = () => {
   };
 
   const exportToCSV = () => {
-    if (rankings.length === 0) {
+    const dataToExport = getDisplayedRankings();
+    if (dataToExport.length === 0) {
       addToast('No data to export', 'warning');
       return;
     }
 
     // Prepare CSV content
-    const headers = ['Rank', 'Student Name', 'Roll Number', 'Branch', 'Aptitude', 'Verbal', 'Coding', 'Total', 'Status'];
-    const rows = rankings.map(student => [
+    const headers = ['Rank', 'Student Name', 'Roll Number', 'Branch', 'Aptitude', 'Verbal', 'Programming', 'Assessment Score', 'Status'];
+    const rows = dataToExport.map(student => [
       student.rank,
       student.name,
       student.rollNumber,
@@ -102,7 +157,8 @@ export const AdminRankings = () => {
       { name: 'Below 60', min: 0, max: 59, count: 0 },
     ];
 
-    rankings.forEach((student) => {
+    const displayed = getDisplayedRankings();
+    displayed.forEach((student) => {
       const score = Number(student.total);
       if (score >= 90) buckets[0].count += 1;
       else if (score >= 80) buckets[1].count += 1;
@@ -121,7 +177,7 @@ export const AdminRankings = () => {
         <div>
           <h1 className="text-4xl font-bold text-gray-800">Rankings</h1>
           <p className="text-gray-600 mt-2">
-            View student rankings by week and branch
+            View student rankings by week, year, branch, and section
           </p>
         </div>
 
@@ -152,6 +208,86 @@ export const AdminRankings = () => {
               Export CSV
             </button>
           </div>
+
+          <div className="mt-4 grid grid-cols-1 md:grid-cols-4 gap-4">
+            <label className="text-sm font-medium text-gray-700">
+              <span className="mb-1 block">Year</span>
+              <select
+                value={selectedYear}
+                onChange={(e) => setSelectedYear(e.target.value)}
+                className="w-full rounded-lg border border-gray-300 bg-white px-3 py-2 text-gray-700 focus:border-blue-500 focus:outline-none"
+              >
+                <option value="">All Years</option>
+                {filterOptions.years.map((year) => (
+                  <option key={year} value={year}>
+                    {year}
+                  </option>
+                ))}
+              </select>
+            </label>
+
+            <label className="text-sm font-medium text-gray-700">
+              <span className="mb-1 block">Branch</span>
+              <select
+                value={selectedBranch}
+                onChange={(e) => setSelectedBranch(e.target.value)}
+                className="w-full rounded-lg border border-gray-300 bg-white px-3 py-2 text-gray-700 focus:border-blue-500 focus:outline-none"
+              >
+                <option value="">All Branches</option>
+                {filterOptions.branches.map((branch) => (
+                  <option key={branch} value={branch}>
+                    {branch}
+                  </option>
+                ))}
+              </select>
+            </label>
+
+            <label className="text-sm font-medium text-gray-700">
+              <span className="mb-1 block">Section</span>
+              <select
+                value={selectedSection}
+                onChange={(e) => setSelectedSection(e.target.value)}
+                className="w-full rounded-lg border border-gray-300 bg-white px-3 py-2 text-gray-700 focus:border-blue-500 focus:outline-none"
+              >
+                <option value="">All Sections</option>
+                {filterOptions.sections.map((section) => (
+                  <option key={section} value={section}>
+                    {section}
+                  </option>
+                ))}
+              </select>
+            </label>
+
+            <label className="text-sm font-medium text-gray-700">
+              <span className="mb-1 block">Show</span>
+              <select
+                value={selectedTop}
+                onChange={(e) => setSelectedTop(e.target.value)}
+                className="w-full rounded-lg border border-gray-300 bg-white px-3 py-2 text-gray-700 focus:border-blue-500 focus:outline-none"
+              >
+                {topOptions.map((opt) => (
+                  <option key={opt.value} value={opt.value}>
+                    {opt.label}
+                  </option>
+                ))}
+              </select>
+            </label>
+          </div>
+
+          {(selectedYear || selectedBranch || selectedSection) && (
+            <div className="mt-4 flex justify-end">
+              <button
+                onClick={() => {
+                  setSelectedYear('');
+                  setSelectedBranch('');
+                  setSelectedSection('');
+                }}
+                className="text-sm font-medium text-blue-600 hover:text-blue-800"
+              >
+                Clear filters
+              </button>
+            </div>
+          )}
         </Card>
 
         {/* Rankings Table */}
@@ -159,6 +295,38 @@ export const AdminRankings = () => {
           <LoadingSkeleton count={5} type="table" />
         ) : rankings.length > 0 ? (
           <>
+            <Card>
+              <div className="grid grid-cols-2 md:grid-cols-4 gap-4 p-4 bg-gray-50 rounded-lg">
+                <div>
+                  <p className="text-gray-600 text-sm">Total Ranked</p>
+                  <p className="text-2xl font-bold text-gray-800 mt-2">
+                    {getDisplayedRankings().length}
+                  </p>
+                </div>
+                <div>
+                  <p className="text-gray-600 text-sm">Highest Score</p>
+                  <p className="text-2xl font-bold text-gray-800 mt-2">
+                    {Math.round(Math.max(...getDisplayedRankings().map((r) => r.total)))}
+                  </p>
+                </div>
+                <div>
+                  <p className="text-gray-600 text-sm">Average Score</p>
+                  <p className="text-2xl font-bold text-gray-800 mt-2">
+                    {Math.round(
+                      getDisplayedRankings().reduce((sum, r) => sum + r.total, 0) /
+                        Math.max(1, getDisplayedRankings().length)
+                    )}
+                  </p>
+                </div>
+                <div>
+                  <p className="text-gray-600 text-sm">Lowest Score</p>
+                  <p className="text-2xl font-bold text-gray-800 mt-2">
+                    {Math.round(Math.min(...getDisplayedRankings().map((r) => r.total)))}
+                  </p>
+                </div>
+              </div>
+            </Card>
+
             <Card>
               <h3 className="text-xl font-bold text-gray-800 mb-4">Score Distribution</h3>
               <div style={{ width: '100%', height: 320 }}>
@@ -199,11 +367,11 @@ export const AdminRankings = () => {
                         Verbal
                       </th>
                       <th className="px-6 py-4 text-center text-sm font-bold text-gray-900">
-                        Coding
+                        Programming
                       </th>
                       <th className="px-6 py-4 text-center text-sm font-bold text-gray-900">
                         <Target className="w-5 h-5 inline mr-2" />
-                        Total
+                        Assessment Score
                       </th>
                       <th className="px-6 py-4 text-left text-sm font-bold text-gray-900">
                         Status
@@ -211,7 +379,7 @@ export const AdminRankings = () => {
                     </tr>
                   </thead>
                   <tbody>
-                    {rankings.map((student, index) => (
+                    {getDisplayedRankings().map((student, index) => (
                       <tr
                         key={index}
                         className={`border-t transition ${
@@ -285,38 +453,7 @@ export const AdminRankings = () => {
                   </tbody>
                 </table>
               </div>
-
-              {/* Summary Stats */}
-            <div className="mt-8 grid grid-cols-2 md:grid-cols-4 gap-4 p-4 bg-gray-50 rounded-lg">
-              <div>
-                <p className="text-gray-600 text-sm">Total Ranked</p>
-                <p className="text-2xl font-bold text-gray-800 mt-2">
-                  {rankings.length}
-                </p>
-              </div>
-              <div>
-                <p className="text-gray-600 text-sm">Highest Score</p>
-                <p className="text-2xl font-bold text-gray-800 mt-2">
-                  {Math.round(Math.max(...rankings.map((r) => r.total)))}
-                </p>
-              </div>
-              <div>
-                <p className="text-gray-600 text-sm">Average Score</p>
-                <p className="text-2xl font-bold text-gray-800 mt-2">
-                  {Math.round(
-                    rankings.reduce((sum, r) => sum + r.total, 0) /
-                      rankings.length
-                  )}
-                </p>
-              </div>
-              <div>
-                <p className="text-gray-600 text-sm">Lowest Score</p>
-                <p className="text-2xl font-bold text-gray-800 mt-2">
-                  {Math.round(Math.min(...rankings.map((r) => r.total)))}
-                </p>
-              </div>
-            </div>
-          </Card>
+            </Card>
           </>
         ) : (
           <Card className="text-center py-12">

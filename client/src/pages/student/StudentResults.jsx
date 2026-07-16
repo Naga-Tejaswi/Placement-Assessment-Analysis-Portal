@@ -3,17 +3,49 @@ import { DashboardLayout } from '../../components/layouts/DashboardLayout';
 import { Card, Select, Button, Badge } from '../../components/common/FormElements';
 import { LoadingSkeleton } from '../../components/common/LoadingSkeleton';
 import { useToast } from '../../hooks/useToast';
-import { getWeekAssessment } from '../../services/authService';
+import { getWeekAssessment, getSubmissionWindows } from '../../services/authService';
 import { ChevronDown, TrendingUp } from 'lucide-react';
-import { formatDate, getRemarks, getWeeks } from '../../utils/helpers';
+import { formatDate, getRemarks } from '../../utils/helpers';
+import { sortWeeks } from '../../utils/weekUtils';
 
 export const StudentResults = () => {
   const [selectedWeek, setSelectedWeek] = useState('Week 1');
   const [assessment, setAssessment] = useState(null);
   const [loading, setLoading] = useState(false);
+  const [weeks, setWeeks] = useState(['Week 1']);
   const { addToast } = useToast();
 
-  const weeks = getWeeks();
+  const formatScore = (value) => {
+    if (value === null || value === undefined || value === '') {
+      return 'N/A';
+    }
+    return Math.round(value);
+  };
+
+  const formatPercentage = (value) => {
+    if (value === null || value === undefined || value === '') {
+      return 'N/A';
+    }
+    return `${Math.round(value)}%`;
+  };
+
+  useEffect(() => {
+    const fetchWindows = async () => {
+      try {
+        const response = await getSubmissionWindows();
+        const availableWeeks = sortWeeks((response.data.submissionWindows || []).map((window) => window.week));
+        const nextWeeks = availableWeeks.length > 0 ? availableWeeks : ['Week 1'];
+        setWeeks(nextWeeks);
+        if (!nextWeeks.includes(selectedWeek)) {
+          setSelectedWeek(nextWeeks[0]);
+        }
+      } catch (error) {
+        addToast(error.response?.data?.message || 'Failed to load weeks', 'error');
+      }
+    };
+
+    fetchWindows();
+  }, [addToast, selectedWeek]);
 
   useEffect(() => {
     const fetchAssessment = async () => {
@@ -85,7 +117,7 @@ export const StudentResults = () => {
                 <div className="bg-gradient-to-br from-blue-50 to-blue-100 rounded-lg p-4">
                   <p className="text-gray-600 text-sm">Aptitude & Reasoning</p>
                   <p className="text-3xl font-bold text-blue-600 mt-2">
-                    {assessment.aptitude}
+                    {formatScore(assessment.aptitude)}
                   </p>
                   <p className="text-xs text-gray-500 mt-2">/100</p>
                 </div>
@@ -93,23 +125,23 @@ export const StudentResults = () => {
                 <div className="bg-gradient-to-br from-indigo-50 to-indigo-100 rounded-lg p-4">
                   <p className="text-gray-600 text-sm">Verbal</p>
                   <p className="text-3xl font-bold text-indigo-600 mt-2">
-                    {assessment.verbal}
+                    {formatScore(assessment.verbal)}
                   </p>
                   <p className="text-xs text-gray-500 mt-2">/100</p>
                 </div>
 
                 <div className="bg-gradient-to-br from-purple-50 to-purple-100 rounded-lg p-4">
-                  <p className="text-gray-600 text-sm">Coding</p>
+                  <p className="text-gray-600 text-sm">Programming</p>
                   <p className="text-3xl font-bold text-purple-600 mt-2">
-                    {assessment.coding}
+                    {formatScore(assessment.coding)}
                   </p>
                   <p className="text-xs text-gray-500 mt-2">/100</p>
                 </div>
 
                 <div className="bg-gradient-to-br from-green-50 to-green-100 rounded-lg p-4">
-                  <p className="text-gray-600 text-sm">Total Marks</p>
+                  <p className="text-gray-600 text-sm">Assessment Score</p>
                   <p className="text-3xl font-bold text-green-600 mt-2">
-                    {Math.round(assessment.total)}
+                    {formatScore(assessment.total)}
                   </p>
                   <p className="text-xs text-gray-500 mt-2">Average</p>
                 </div>

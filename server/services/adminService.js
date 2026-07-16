@@ -101,7 +101,7 @@ export const getAllStudents = async (filters = {}, page = 1, limit = 10) => {
   try {
     const query = {};
 
-    if (filters.branch) query.branch = filters.branch;
+      if (filters.branch) query.branch = filters.branch;
     if (filters.year) query.year = filters.year;
     if (filters.section) query.section = filters.section;
     if (filters.search) {
@@ -112,13 +112,33 @@ export const getAllStudents = async (filters = {}, page = 1, limit = 10) => {
       ];
     }
 
-    if (filters.attempted) {
-      const attemptedStudentIds = await WeeklyAssessment.distinct('studentId');
+    let weekStudentIds;
+    if (filters.week) {
+      weekStudentIds = await WeeklyAssessment.distinct('studentId', {
+        week: filters.week,
+      });
+    }
+
+    if (filters.highestScore) {
+      const topAssessment = await WeeklyAssessment.findOne().sort({ total: -1 }).lean();
+      if (topAssessment && topAssessment.total !== undefined) {
+        const topStudentIds = await WeeklyAssessment.distinct('studentId', {
+          total: topAssessment.total,
+        });
+        query._id = { $in: topStudentIds };
+      } else {
+        query._id = { $in: [] };
+      }
+    } else if (filters.attempted) {
+      const attemptedQuery = filters.week ? { week: filters.week } : {};
+      const attemptedStudentIds = await WeeklyAssessment.distinct('studentId', attemptedQuery);
       if (filters.attempted === 'attempted') {
         query._id = { $in: attemptedStudentIds };
       } else if (filters.attempted === 'unattempted') {
         query._id = { $nin: attemptedStudentIds };
       }
+    } else if (weekStudentIds) {
+      query._id = { $in: weekStudentIds };
     }
 
     const skip = (page - 1) * limit;
@@ -158,13 +178,23 @@ export const getStudentsForExport = async (filters = {}) => {
       ];
     }
 
+    let weekStudentIds;
+    if (filters.week) {
+      weekStudentIds = await WeeklyAssessment.distinct('studentId', {
+        week: filters.week,
+      });
+    }
+
     if (filters.attempted) {
-      const attemptedStudentIds = await WeeklyAssessment.distinct('studentId');
+      const attemptedQuery = filters.week ? { week: filters.week } : {};
+      const attemptedStudentIds = await WeeklyAssessment.distinct('studentId', attemptedQuery);
       if (filters.attempted === 'attempted') {
         query._id = { $in: attemptedStudentIds };
       } else if (filters.attempted === 'unattempted') {
         query._id = { $nin: attemptedStudentIds };
       }
+    } else if (weekStudentIds) {
+      query._id = { $in: weekStudentIds };
     }
 
     const students = await Student.find(query).sort({ createdAt: -1 });
@@ -280,6 +310,11 @@ export const getRankings = async (week, filters = {}) => {
     if (filters.year) {
       filteredAssessments = filteredAssessments.filter(
         (a) => a.studentId.year === filters.year
+      );
+    }
+    if (filters.section) {
+      filteredAssessments = filteredAssessments.filter(
+        (a) => a.studentId.section === filters.section
       );
     }
 

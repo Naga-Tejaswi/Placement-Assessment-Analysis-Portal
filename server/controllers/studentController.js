@@ -185,14 +185,31 @@ export const getStudentPerformance = async (req, res) => {
   }
 };
 
+// Get all submission windows available to students
+export const getSubmissionWindowsController = async (req, res) => {
+  try {
+    const windows = await WeekSubmissionWindow.find().sort({ openDate: 1, week: 1 });
+
+    res.status(200).json({
+      success: true,
+      submissionWindows: windows,
+    });
+  } catch (error) {
+    res.status(500).json({
+      success: false,
+      message: error.message,
+    });
+  }
+};
+
 // Student submit assessment for current week
 export const submitAssessmentController = async (req, res) => {
   try {
     const studentId = req.user.id;
     const { week, aptitude, verbal, coding, total } = req.body;
 
-    if (!week || aptitude == null || verbal == null || coding == null) {
-      return res.status(400).json({ success: false, message: 'week and all marks are required' });
+    if (!week) {
+      return res.status(400).json({ success: false, message: 'week is required' });
     }
 
     // Check if week is open for submission
@@ -203,6 +220,29 @@ export const submitAssessmentController = async (req, res) => {
         success: false,
         message: `${week} is not open for submission yet`,
       });
+    }
+
+    const isAllowed = {
+      aptitude: submissionWindow.allowAptitude !== false,
+      verbal: submissionWindow.allowVerbal !== false,
+      coding: submissionWindow.allowCoding !== false,
+      total: submissionWindow.allowTotal !== false,
+    };
+
+    if (!isAllowed.aptitude && aptitude !== undefined && aptitude !== null && aptitude !== '') {
+      return res.status(403).json({ success: false, message: 'Aptitude entry is not allowed for this submission window.' });
+    }
+
+    if (!isAllowed.verbal && verbal !== undefined && verbal !== null && verbal !== '') {
+      return res.status(403).json({ success: false, message: 'Verbal entry is not allowed for this submission window.' });
+    }
+
+    if (!isAllowed.coding && coding !== undefined && coding !== null && coding !== '') {
+      return res.status(403).json({ success: false, message: 'Coding entry is not allowed for this submission window.' });
+    }
+
+    if (!isAllowed.total && total !== undefined && total !== null && total !== '') {
+      return res.status(403).json({ success: false, message: 'Total entry is not allowed for this submission window.' });
     }
 
     // Check if within submission window dates
@@ -237,10 +277,22 @@ export const submitAssessmentController = async (req, res) => {
     const assessmentData = {
       studentId,
       week,
-      aptitude: Number(aptitude),
-      verbal: Number(verbal),
-      coding: Number(coding),
-      total: total !== undefined && total !== null ? Number(total) : undefined,
+      aptitude:
+        aptitude === undefined || aptitude === null || aptitude === ''
+          ? undefined
+          : Number(aptitude),
+      verbal:
+        verbal === undefined || verbal === null || verbal === ''
+          ? undefined
+          : Number(verbal),
+      coding:
+        coding === undefined || coding === null || coding === ''
+          ? undefined
+          : Number(coding),
+      total:
+        total === undefined || total === null || total === ''
+          ? undefined
+          : Number(total),
     };
 
     // Use admin service to create/update assessment; submittedBy will be null
@@ -310,6 +362,11 @@ export const getSubmissionStatusController = async (req, res) => {
     res.status(200).json({
       success: true,
       status,
+      allowAptitude: submissionWindow?.allowAptitude !== false,
+      allowVerbal: submissionWindow?.allowVerbal !== false,
+      allowCoding: submissionWindow?.allowCoding !== false,
+      allowTotal: submissionWindow?.allowTotal !== false,
+
       reason,
       submissionWindow,
       alreadySubmitted: !!existingAssessment,

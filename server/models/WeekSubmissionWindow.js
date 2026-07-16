@@ -5,7 +5,6 @@ const weekSubmissionWindowSchema = new mongoose.Schema(
     week: {
       type: String,
       required: [true, 'Please provide week'],
-      enum: ['Week 1', 'Week 2', 'Week 3', 'Grand Test'],
       unique: true,
     },
     isOpen: {
@@ -17,6 +16,22 @@ const weekSubmissionWindowSchema = new mongoose.Schema(
     },
     closeDate: {
       type: Date,
+    },
+    allowAptitude: {
+      type: Boolean,
+      default: true,
+    },
+    allowVerbal: {
+      type: Boolean,
+      default: true,
+    },
+    allowCoding: {
+      type: Boolean,
+      default: true,
+    },
+    allowTotal: {
+      type: Boolean,
+      default: true,
     },
     description: {
       type: String,

@@ -76,7 +76,7 @@ export const StudentAnalytics = () => {
       value: analytics.subjectWisePerformance.verbal,
     },
     {
-      name: 'Coding',
+      name: 'Programming',
       value: analytics.subjectWisePerformance.coding,
     },
   ];
@@ -170,7 +170,7 @@ export const StudentAnalytics = () => {
                     type="monotone"
                     dataKey="total"
                     stroke="#3B82F6"
-                    name="Total Score"
+                    name="Assessment Score"
                     strokeWidth={2}
                     dot={{ fill: '#3B82F6', r: 4 }}
                     activeDot={{ r: 6 }}
@@ -202,7 +202,7 @@ export const StudentAnalytics = () => {
                       score: analytics.subjectWisePerformance.verbal,
                     },
                     {
-                      subject: 'Coding',
+                      subject: 'Programming',
                       score: analytics.subjectWisePerformance.coding,
                     },
                   ]}

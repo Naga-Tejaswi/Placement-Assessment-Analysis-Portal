@@ -6,6 +6,7 @@ import {
   getStudentAssessments,
   getWeekAssessment,
   getStudentPerformance,
+  getSubmissionWindowsController,
   submitAssessmentController as studentSubmitAssessment,
   getSubmissionStatusController,
 } from '../controllers/studentController.js';
@@ -14,6 +15,9 @@ const router = express.Router();
 
 // Get student profile
 router.get('/profile', verifyStudent, getStudentProfile);
+
+// Get all submission windows available to students
+router.get('/submission-windows', verifyStudent, getSubmissionWindowsController);
 
 // Get current week assessment
 router.get('/current-week', verifyStudent, getCurrentWeekAssessment);

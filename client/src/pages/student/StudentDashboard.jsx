@@ -9,6 +9,7 @@ import {
   submitStudentAssessment,
   getWeekAssessment,
   getStudentAssessments,
+  getSubmissionWindows,
 } from '../../services/authService';
 import {
   User,
@@ -21,14 +22,14 @@ import {
   CheckCircle,
   Clock,
 } from 'lucide-react';
-import { formatDate, getRemarks, getPerformanceColor } from '../../utils/helpers';
-
-const WEEKS = ['Week 1', 'Week 2', 'Week 3', 'Grand Test'];
+import { formatDate, getRemarks, getPerformanceColor, formatScore } from '../../utils/helpers';
+import { sortWeeks } from '../../utils/weekUtils';
 
 export const StudentDashboard = () => {
   const [student, setStudent] = useState(null);
   const [allAssessments, setAllAssessments] = useState({});
   const [weekStatuses, setWeekStatuses] = useState({});
+  const [submissionWindows, setSubmissionWindows] = useState([]);
   const [loading, setLoading] = useState(true);
   const [forms, setForms] = useState({});
   const [submitting, setSubmitting] = useState({});
@@ -55,30 +56,46 @@ export const StudentDashboard = () => {
           console.log('No assessments yet');
         }
 
-        // Fetch submission status for each week
+        // Fetch student submission windows
+        let windowList = [];
+        try {
+          const windowsRes = await getSubmissionWindows();
+          windowList = windowsRes.data.submissionWindows || [];
+          const weekOrder = sortWeeks(windowList.map((window) => window.week));
+          windowList.sort((a, b) => {
+            const aIndex = weekOrder.indexOf(a.week);
+            const bIndex = weekOrder.indexOf(b.week);
+            return aIndex - bIndex;
+          });
+          setSubmissionWindows(windowList);
+        } catch (err) {
+          console.log('No submission windows available', err);
+        }
+
+        // Fetch submission status for each available window
         const statusMap = {};
-        for (const week of WEEKS) {
+        for (const window of windowList) {
           try {
-            const statusRes = await getSubmissionStatus(week);
-            statusMap[week] = statusRes.data;
+            const statusRes = await getSubmissionStatus(window.week);
+            statusMap[window.week] = statusRes.data;
           } catch (error) {
-            console.log(`Error fetching status for ${week}:`, error);
-            statusMap[week] = { status: 'error', reason: 'Error loading status' };
+            console.log(`Error fetching status for ${window.week}:`, error);
+            statusMap[window.week] = { status: 'error', reason: 'Error loading status' };
           }
         }
         setWeekStatuses(statusMap);
 
         // Initialize forms
         const formsMap = {};
-        WEEKS.forEach(week => {
-          formsMap[week] = { aptitude: '', verbal: '', coding: '', total: '' };
+        windowList.forEach(window => {
+          formsMap[window.week] = { aptitude: '', verbal: '', coding: '', total: '' };
         });
         setForms(formsMap);
 
         // Initialize submitting state
         const submittingMap = {};
-        WEEKS.forEach(week => {
-          submittingMap[week] = false;
+        windowList.forEach(window => {
+          submittingMap[window.week] = false;
         });
         setSubmitting(submittingMap);
       } catch (error) {
@@ -102,16 +119,41 @@ export const StudentDashboard = () => {
     );
   }
 
+  const validateScores = (week) => {
+    const weekValues = forms[week] || {};
+    const fields = ['aptitude', 'verbal', 'coding', 'total'];
+
+    for (const field of fields) {
+      const rawValue = weekValues[field];
+      if (rawValue === '' || rawValue === undefined) {
+        continue;
+      }
+
+      const numericValue = Number(rawValue);
+      if (Number.isNaN(numericValue) || numericValue < 0 || numericValue > 100) {
+        addToast('Score values must be numeric and between 0 and 100.', 'error');
+        return false;
+      }
+    }
+
+    return true;
+  };
+
   const handleSubmit = async (week) => {
+    const confirmMessage = 'Please check your scores before submitting. Once submitted, they may not be editable. Do you want to continue?';
+    if (!window.confirm(confirmMessage)) {
+      return;
+    }
+
     try {
       setSubmitting(prev => ({ ...prev, [week]: true }));
       
       const payload = {
         week,
-        aptitude: Number(forms[week].aptitude),
-        verbal: Number(forms[week].verbal),
-        coding: Number(forms[week].coding),
-        total: Number(forms[week].total),
+        aptitude: forms[week].aptitude === '' ? undefined : Number(forms[week].aptitude),
+        verbal: forms[week].verbal === '' ? undefined : Number(forms[week].verbal),
+        coding: forms[week].coding === '' ? undefined : Number(forms[week].coding),
+        total: forms[week].total === '' ? undefined : Number(forms[week].total),
       };
 
       const res = await submitStudentAssessment(payload);
@@ -136,7 +178,7 @@ export const StudentDashboard = () => {
       // Clear form
       setForms(prev => ({
         ...prev,
-        [week]: { aptitude: '', verbal: '', coding: '', total: '' }
+        [week]: { aptitude: '', verbal: '', coding: '' }
       }));
     } catch (err) {
       addToast(err.response?.data?.message || 'Submission failed', 'error');
@@ -149,6 +191,22 @@ export const StudentDashboard = () => {
     setForms(prev => ({
       ...prev,
       [week]: { aptitude: '', verbal: '', coding: '', total: '' }
+    }));
+  };
+
+  const handleInputChange = (week, field, value) => {
+    const cleaned = value.replace(/[^0-9]/g, '');
+    const numericValue = cleaned === '' ? '' : Number(cleaned);
+    const normalizedValue =
+      cleaned === ''
+        ? ''
+        : numericValue > 100
+        ? 100
+        : numericValue;
+
+    setForms(prev => ({
+      ...prev,
+      [week]: { ...prev[week], [field]: normalizedValue }
     }));
   };
 
@@ -185,6 +243,7 @@ export const StudentDashboard = () => {
   };
 
   const getTotalSubmitted = () => Object.keys(allAssessments).length;
+  const totalWindows = submissionWindows.length;
 
   return (
     <DashboardLayout>
@@ -256,7 +315,7 @@ export const StudentDashboard = () => {
               <div>
                 <p className="text-gray-600 text-sm">Assessments Submitted</p>
                 <p className="text-3xl font-bold text-green-600 mt-2">
-                  {getTotalSubmitted()} / 4
+                  {getTotalSubmitted()} / {totalWindows || 4}
                 </p>
               </div>
               <CheckCircle className="w-12 h-12 text-green-400" />
@@ -268,162 +327,192 @@ export const StudentDashboard = () => {
         <div>
           <h2 className="text-2xl font-bold text-gray-800 mb-6">All Assessment Weeks</h2>
           <div className="space-y-4">
-            {WEEKS.map((week) => {
-              const status = weekStatuses[week] || {};
-              const assessment = allAssessments[week];
-              const isOpen = status.status === 'open';
-              const isSubmitted = status.status === 'submitted';
+            {submissionWindows.length === 0 ? (
+              <div className="p-6 bg-white rounded-lg border text-center">
+                <p className="text-gray-600">No assessment windows are configured yet. Please check back later.</p>
+              </div>
+            ) : (
+              submissionWindows.map((window) => {
+                const week = window.week;
+                const status = weekStatuses[week] || {};
+                const assessment = allAssessments[week];
+                const isOpen = status.status === 'open';
+                const isSubmitted = status.status === 'submitted';
 
-              return (
-                <Card key={week} className={`border-2 ${getStatusColor(status.status)}`}>
-                  {/* Header */}
-                  <div className="flex items-center justify-between mb-4 pb-4 border-b">
-                    <div className="flex items-center gap-3">
-                      {getStatusIcon(status.status)}
-                      <div>
-                        <h3 className="text-lg font-bold text-gray-800">{week}</h3>
-                        <p className="text-sm text-gray-600">
-                          Status: <span className="font-semibold">{status.status?.toUpperCase() || 'ERROR'}</span>
+                return (
+                  <Card key={week} className={`border-2 ${getStatusColor(status.status)}`}>
+                    {/* Header */}
+                    <div className="flex items-center justify-between mb-4 pb-4 border-b">
+                      <div className="flex items-center gap-3">
+                        {getStatusIcon(status.status)}
+                        <div>
+                          <h3 className="text-lg font-bold text-gray-800">{week}</h3>
+                          <p className="text-sm text-gray-600">
+                            Status: <span className="font-semibold">{status.status?.toUpperCase() || 'ERROR'}</span>
+                          </p>
+                        </div>
+                      </div>
+                      <Badge variant={isSubmitted ? 'blue' : isOpen ? 'green' : 'gray'}>
+                        {isSubmitted ? 'SUBMITTED' : isOpen ? 'OPEN' : 'CLOSED'}
+                      </Badge>
+                    </div>
+
+                    <div className="grid grid-cols-1 gap-2 sm:grid-cols-2 mb-4 text-sm text-gray-600">
+                      {window.openDate && (
+                        <div className="flex items-center gap-2">
+                          <Clock className="w-4 h-4" />
+                          <span>Opens: {new Date(window.openDate).toLocaleString()}</span>
+                        </div>
+                      )}
+                      {window.closeDate && (
+                        <div className="flex items-center gap-2">
+                          <Calendar className="w-4 h-4" />
+                          <span>Closes: {new Date(window.closeDate).toLocaleString()}</span>
+                        </div>
+                      )}
+                    </div>
+
+                    {/* Status Message */}
+                    <div className="mb-4 p-3 bg-white rounded-lg border">
+                      <p className="text-sm text-gray-700">{status.reason || 'Loading...'}</p>
+                    </div>
+
+                    {/* Assessment Scores - If Submitted */}
+                    {isSubmitted && assessment && (
+                      <div className="grid grid-cols-4 gap-4 mb-6">
+                        <div className="bg-white rounded-lg p-4 text-center border">
+                          <p className="text-gray-600 text-sm mb-2">Aptitude</p>
+                          <p className="text-2xl font-bold text-blue-600">{assessment.aptitude}</p>
+                          <p className="text-xs text-gray-500 mt-1">/100</p>
+                        </div>
+
+                        <div className="bg-white rounded-lg p-4 text-center border">
+                          <p className="text-gray-600 text-sm mb-2">Verbal</p>
+                          <p className="text-2xl font-bold text-indigo-600">{assessment.verbal}</p>
+                          <p className="text-xs text-gray-500 mt-1">/100</p>
+                        </div>
+
+                        <div className="bg-white rounded-lg p-4 text-center border">
+                          <p className="text-gray-600 text-sm mb-2">Programming</p>
+                          <p className="text-2xl font-bold text-purple-600">{formatScore(assessment.coding)}</p>
+                          <p className="text-xs text-gray-500 mt-1">/100</p>
+                        </div>
+
+                        <div className="bg-gradient-to-br from-green-50 to-emerald-50 rounded-lg p-4 text-center border-2 border-green-300">
+                          <p className="text-gray-600 text-sm mb-2 font-bold">Assignment Score</p>
+                          <p className="text-2xl font-bold text-green-600">{formatScore(assessment.total)}</p>
+                        </div>
+                      </div>
+                    )}
+
+                    {/* Submission Form - If Open and Not Submitted */}
+                    {isOpen && !isSubmitted && (
+                      <>
+                        <div className="grid grid-cols-1 md:grid-cols-4 gap-4 mb-4">
+                          <div>
+                            <label className="text-sm font-medium text-gray-700">Aptitude</label>
+                            <input
+                              type="text"
+                              inputMode="numeric"
+                              pattern="[0-9]*"
+                              maxLength="3"
+                              placeholder="0-100"
+                              value={forms[week]?.aptitude || ''}
+                              onChange={(e) => handleInputChange(week, 'aptitude', e.target.value)}
+                              disabled={status.allowAptitude === false}
+                              className={`w-full mt-1 p-2 border rounded-lg focus:ring-2 focus:ring-blue-500 focus:border-transparent ${status.allowAptitude === false ? 'bg-gray-100 cursor-not-allowed' : ''}`}
+                            />
+                            {status.allowAptitude === false && (
+                              <p className="text-xs text-red-600 mt-1">Disabled by admin</p>
+                            )}
+                          </div>
+
+                          <div>
+                            <label className="text-sm font-medium text-gray-700">Verbal</label>
+                            <input
+                              type="text"
+                              inputMode="numeric"
+                              pattern="[0-9]*"
+                              maxLength="3"
+                              placeholder="0-100"
+                              value={forms[week]?.verbal || ''}
+                              onChange={(e) => handleInputChange(week, 'verbal', e.target.value)}
+                              disabled={status.allowVerbal === false}
+                              className={`w-full mt-1 p-2 border rounded-lg focus:ring-2 focus:ring-blue-500 focus:border-transparent ${status.allowVerbal === false ? 'bg-gray-100 cursor-not-allowed' : ''}`}
+                            />
+                            {status.allowVerbal === false && (
+                              <p className="text-xs text-red-600 mt-1">Disabled by admin</p>
+                            )}
+                          </div>
+
+                          <div>
+                            <label className="text-sm font-medium text-gray-700">Programming</label>
+                            <input
+                              type="text"
+                              inputMode="numeric"
+                              pattern="[0-9]*"
+                              maxLength="3"
+                              placeholder="0-100"
+                              value={forms[week]?.coding || ''}
+                              onChange={(e) => handleInputChange(week, 'coding', e.target.value)}
+                              disabled={status.allowCoding === false}
+                              className={`w-full mt-1 p-2 border rounded-lg focus:ring-2 focus:ring-blue-500 focus:border-transparent ${status.allowCoding === false ? 'bg-gray-100 cursor-not-allowed' : ''}`}
+                            />
+                            {status.allowCoding === false && (
+                              <p className="text-xs text-red-600 mt-1">Disabled by admin</p>
+                            )}
+                          </div>
+
+                          <div>
+                            <label className="text-sm font-medium text-gray-700">Assessment Score</label>
+                            <input
+                              type="text"
+                              inputMode="numeric"
+                              pattern="[0-9]*"
+                              maxLength="3"
+                              placeholder="0-100"
+                              value={forms[week]?.total || ''}
+                              onChange={(e) => handleInputChange(week, 'total', e.target.value)}
+                              disabled={status.allowTotal === false}
+                              className={`w-full mt-1 p-2 border rounded-lg focus:ring-2 focus:ring-blue-500 focus:border-transparent ${status.allowTotal === false ? 'bg-gray-100 cursor-not-allowed' : ''}`}
+                            />
+                            {status.allowTotal === false && (
+                              <p className="text-xs text-red-600 mt-1">Disabled by admin</p>
+                            )}
+                          </div>
+                        </div>
+
+                        <div className="flex items-center gap-4">
+                          <button
+                            className="flex-1 bg-green-600 text-white px-4 py-2 rounded-lg font-medium disabled:opacity-50 disabled:cursor-not-allowed hover:bg-green-700"
+                            disabled={submitting[week]}
+                            onClick={() => handleSubmit(week)}
+                          >
+                            {submitting[week] ? 'Submitting...' : 'Submit Assessment'}
+                          </button>
+
+                          <button
+                            className="px-4 py-2 border border-gray-300 rounded-lg font-medium hover:bg-gray-50"
+                            onClick={() => handleReset(week)}
+                          >
+                            Reset
+                          </button>
+                        </div>
+                      </>
+                    )}
+
+                    {/* Closed Message */}
+                    {!isOpen && !isSubmitted && (
+                      <div className="p-4 bg-white rounded-lg text-center border">
+                        <p className="text-gray-600 font-medium">
+                          {status.reason || 'Submission window is closed'}
                         </p>
                       </div>
-                    </div>
-                    <Badge variant={isSubmitted ? 'blue' : isOpen ? 'green' : 'gray'}>
-                      {isSubmitted ? 'SUBMITTED' : isOpen ? 'OPEN' : 'CLOSED'}
-                    </Badge>
-                  </div>
-
-                  {/* Status Message */}
-                  <div className="mb-4 p-3 bg-white rounded-lg border">
-                    <p className="text-sm text-gray-700">{status.reason || 'Loading...'}</p>
-                  </div>
-
-                  {/* Assessment Scores - If Submitted */}
-                  {isSubmitted && assessment && (
-                    <div className="grid grid-cols-4 gap-4 mb-6">
-                      <div className="bg-white rounded-lg p-4 text-center border">
-                        <p className="text-gray-600 text-sm mb-2">Aptitude</p>
-                        <p className="text-2xl font-bold text-blue-600">{assessment.aptitude}</p>
-                        <p className="text-xs text-gray-500 mt-1">/100</p>
-                      </div>
-
-                      <div className="bg-white rounded-lg p-4 text-center border">
-                        <p className="text-gray-600 text-sm mb-2">Verbal</p>
-                        <p className="text-2xl font-bold text-indigo-600">{assessment.verbal}</p>
-                        <p className="text-xs text-gray-500 mt-1">/100</p>
-                      </div>
-
-                      <div className="bg-white rounded-lg p-4 text-center border">
-                        <p className="text-gray-600 text-sm mb-2">Coding</p>
-                        <p className="text-2xl font-bold text-purple-600">{assessment.coding}</p>
-                        <p className="text-xs text-gray-500 mt-1">/100</p>
-                      </div>
-
-                      <div className="bg-gradient-to-br from-green-50 to-emerald-50 rounded-lg p-4 text-center border-2 border-green-300">
-                        <p className="text-gray-600 text-sm mb-2 font-bold">Total</p>
-                        <p className="text-2xl font-bold text-green-600">{Math.round(assessment.total)}</p>
-                      </div>
-                    </div>
-                  )}
-
-                  {/* Submission Form - If Open and Not Submitted */}
-                  {isOpen && !isSubmitted && (
-                    <>
-                      <div className="grid grid-cols-1 md:grid-cols-4 gap-4 mb-4">
-                        <div>
-                          <label className="text-sm font-medium text-gray-700">Aptitude</label>
-                          <input
-                            type="number"
-                            min="0"
-                            max="100"
-                            placeholder="0-100"
-                            value={forms[week]?.aptitude || ''}
-                            onChange={(e) => setForms(prev => ({
-                              ...prev,
-                              [week]: { ...prev[week], aptitude: e.target.value }
-                            }))}
-                            className="w-full mt-1 p-2 border rounded-lg focus:ring-2 focus:ring-blue-500 focus:border-transparent"
-                          />
-                        </div>
-
-                        <div>
-                          <label className="text-sm font-medium text-gray-700">Verbal</label>
-                          <input
-                            type="number"
-                            min="0"
-                            max="100"
-                            placeholder="0-100"
-                            value={forms[week]?.verbal || ''}
-                            onChange={(e) => setForms(prev => ({
-                              ...prev,
-                              [week]: { ...prev[week], verbal: e.target.value }
-                            }))}
-                            className="w-full mt-1 p-2 border rounded-lg focus:ring-2 focus:ring-blue-500 focus:border-transparent"
-                          />
-                        </div>
-
-                        <div>
-                          <label className="text-sm font-medium text-gray-700">Coding</label>
-                          <input
-                            type="number"
-                            min="0"
-                            max="100"
-                            placeholder="0-100"
-                            value={forms[week]?.coding || ''}
-                            onChange={(e) => setForms(prev => ({
-                              ...prev,
-                              [week]: { ...prev[week], coding: e.target.value }
-                            }))}
-                            className="w-full mt-1 p-2 border rounded-lg focus:ring-2 focus:ring-blue-500 focus:border-transparent"
-                          />
-                        </div>
-
-                        <div>
-                          <label className="text-sm font-medium text-gray-700">Total</label>
-                          <input
-                            type="number"
-                            min="0"
-                            max="300"
-                            placeholder="0-300"
-                            value={forms[week]?.total || ''}
-                            onChange={(e) => setForms(prev => ({
-                              ...prev,
-                              [week]: { ...prev[week], total: e.target.value }
-                            }))}
-                            className="w-full mt-1 p-2 border rounded-lg focus:ring-2 focus:ring-blue-500 focus:border-transparent"
-                          />
-                        </div>
-                      </div>
-
-                      <div className="flex items-center gap-4">
-                        <button
-                          className="flex-1 bg-green-600 text-white px-4 py-2 rounded-lg font-medium disabled:opacity-50 disabled:cursor-not-allowed hover:bg-green-700"
-                          disabled={submitting[week]}
-                          onClick={() => handleSubmit(week)}
-                        >
-                          {submitting[week] ? 'Submitting...' : 'Submit Assessment'}
-                        </button>
-
-                        <button
-                          className="px-4 py-2 border border-gray-300 rounded-lg font-medium hover:bg-gray-50"
-                          onClick={() => handleReset(week)}
-                        >
-                          Reset
-                        </button>
-                      </div>
-                    </>
-                  )}
-
-                  {/* Closed Message */}
-                  {!isOpen && !isSubmitted && (
-                    <div className="p-4 bg-white rounded-lg text-center border">
-                      <p className="text-gray-600 font-medium">
-                        {status.reason || 'Submission window is closed'}
-                      </p>
-                    </div>
-                  )}
-                </Card>
-              );
-            })}
+                    )}
+                  </Card>
+                );
+              })
+            )}
           </div>
         </div>
       </div>

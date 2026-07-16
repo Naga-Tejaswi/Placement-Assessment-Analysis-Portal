@@ -7,11 +7,13 @@ import {
   submitAssessment,
   getRankings,
 } from '../services/adminService.js';
+import { saveUploadMetadata, listUploadedFiles, deleteUploadById } from '../services/uploadService.js';
 import Student from '../models/Student.js';
 import WeeklyAssessment from '../models/WeeklyAssessment.js';
 import AdminActivityLog from '../models/AdminActivityLog.js';
 import WeekSubmissionWindow from '../models/WeekSubmissionWindow.js';
 import { updateRanksForWeek } from '../services/rankingService.js';
+import XLSX from 'xlsx';
 
 // Add student
 export const addStudentController = async (req, res) => {
@@ -89,17 +91,180 @@ export const deleteStudentController = async (req, res) => {
   }
 };
 
+const parseStudentsFromWorksheet = (rows) => {
+  if (!Array.isArray(rows) || rows.length < 2) {
+    return [];
+  }
+
+  const headers = rows[0].map((header) => String(header || '').trim().toLowerCase());
+  const emailIndex = headers.findIndex((header) => header === 'email' || header === 'studentemail' || header === 'student email');
+  const nameIndex = headers.findIndex((header) => header === 'name' || header === 'studentname' || header === 'student name' || header === 'full name');
+  const firstNameIndex = headers.findIndex((header) => header === 'first name' || header === 'firstname' || header === 'first_name');
+  const lastNameIndex = headers.findIndex((header) => header === 'last name' || header === 'lastname' || header === 'last_name');
+  const phoneIndex = headers.findIndex((header) => header === 'phone' || header === 'phone no' || header === 'phone number' || header === 'mobile');
+  const rollIndex = headers.findIndex((header) => header.includes('roll'));
+  const yearIndex = headers.findIndex((header) => header === 'year');
+  const branchIndex = headers.findIndex((header) => header === 'branch');
+  const sectionIndex = headers.findIndex((header) => header === 'section');
+  const photoIndex = headers.findIndex((header) => header === 'photo' || header === 'image' || header === 'profile photo');
+
+  if (emailIndex === -1 || (nameIndex === -1 && (firstNameIndex === -1 || lastNameIndex === -1))) {
+    return [];
+  }
+
+  const students = [];
+
+  for (let i = 1; i < rows.length; i += 1) {
+    const row = rows[i];
+    if (!row || row.length === 0) continue;
+
+    const email = String(row[emailIndex] || '').trim();
+    let name = String(row[nameIndex] || '').trim();
+    if (!name && firstNameIndex !== -1 && lastNameIndex !== -1) {
+      const firstName = String(row[firstNameIndex] || '').trim();
+      const lastName = String(row[lastNameIndex] || '').trim();
+      name = [firstName, lastName].filter(Boolean).join(' ');
+    }
+
+    if (!email || !name) continue;
+
+    const student = {
+      email,
+      name,
+      phone: String(row[phoneIndex] || '').trim() || '',
+      rollNumber: String(row[rollIndex] || '').trim() || '',
+      year: parseInt(String(row[yearIndex] || ''), 10) || 1,
+      branch: String(row[branchIndex] || 'CSE').trim() || 'CSE',
+      section: String(row[sectionIndex] || 'A').trim() || 'A',
+      photo: String(row[photoIndex] || '').trim() || '',
+    };
+
+    students.push(student);
+  }
+
+  return students;
+};
+
+export const bulkUploadStudentsFileController = async (req, res) => {
+  try {
+    const file = req.file;
+    const adminId = req.user.id;
+
+    if (!file) {
+      return res.status(400).json({
+        success: false,
+        message: 'No file uploaded',
+      });
+    }
+
+    const workbook = XLSX.readFile(file.path);
+    const sheetName = workbook.SheetNames[0];
+    const worksheet = workbook.Sheets[sheetName];
+    const rows = XLSX.utils.sheet_to_json(worksheet, { header: 1, defval: '' });
+    const students = parseStudentsFromWorksheet(rows);
+
+    if (students.length === 0) {
+      return res.status(400).json({
+        success: false,
+        message: 'No valid student data found in the uploaded file',
+      });
+    }
+
+    await saveUploadMetadata({
+      originalName: file.originalname,
+      fileName: file.filename,
+      path: file.path,
+      size: file.size,
+      mimeType: file.mimetype,
+      uploadedBy: adminId,
+    });
+
+    const results = {
+      successful: [],
+      failed: [],
+    };
+
+    for (let i = 0; i < students.length; i += 1) {
+      try {
+        const studentData = students[i];
+
+        const existing = await Student.findOne({ email: studentData.email });
+        if (existing) {
+          existing.name = studentData.name || existing.name;
+          existing.phone = studentData.phone || existing.phone;
+          existing.rollNumber = studentData.rollNumber || existing.rollNumber;
+          existing.year = studentData.year || existing.year;
+          existing.branch = studentData.branch || existing.branch;
+          existing.section = studentData.section || existing.section;
+          existing.photo = studentData.photo || existing.photo;
+          await existing.save();
+
+          results.successful.push({ email: existing.email, name: existing.name, status: 'updated' });
+        } else {
+          const newStudent = new Student(studentData);
+          await newStudent.save();
+          results.successful.push({ email: newStudent.email, name: newStudent.name, status: 'created' });
+        }
+      } catch (error) {
+        results.failed.push({ row: i + 2, email: students[i]?.email, error: error.message });
+      }
+    }
+
+    await AdminActivityLog.create({
+      adminId,
+      action: 'BULK_UPLOAD_STUDENTS_FILE',
+      details: {
+        successful: results.successful.length,
+        failed: results.failed.length,
+        total: students.length,
+        file: file.originalname,
+      },
+    });
+
+    res.status(200).json({
+      success: true,
+      message: `File uploaded and processed: ${results.successful.length} successful, ${results.failed.length} failed`,
+      results,
+    });
+  } catch (error) {
+    res.status(400).json({
+      success: false,
+      message: error.message,
+    });
+  }
+};
+
+export const listUploadedFilesController = async (req, res) => {
+  try {
+    const files = await listUploadedFiles();
+    res.status(200).json({ success: true, files });
+  } catch (error) {
+    res.status(500).json({ success: false, message: error.message });
+  }
+};
+
+export const deleteUploadedFileController = async (req, res) => {
+  try {
+    const { id } = req.params;
+    await deleteUploadById(id);
+    res.status(200).json({ success: true, message: 'Uploaded file deleted successfully' });
+  } catch (error) {
+    res.status(500).json({ success: false, message: error.message });
+  }
+};
+
 // Get all students
 export const getAllStudentsController = async (req, res) => {
   try {
-    const { branch, year, section, search, attempted, page = 1, limit = 10 } = req.query;
+    const { branch, year, section, week, attempted, highestScore, page = 1, limit = 10 } = req.query;
 
     const filters = {};
     if (branch) filters.branch = branch;
     if (year) filters.year = parseInt(year);
     if (section) filters.section = section;
-    if (search) filters.search = search;
+    if (week) filters.week = week;
     if (attempted) filters.attempted = attempted;
+    if (highestScore === 'true') filters.highestScore = true;
 
     const result = await getAllStudents(
       filters,
@@ -122,13 +287,13 @@ export const getAllStudentsController = async (req, res) => {
 // Export student data
 export const exportStudentsController = async (req, res) => {
   try {
-    const { branch, year, section, search, attempted } = req.query;
+    const { branch, year, section, week, attempted } = req.query;
 
     const filters = {};
     if (branch) filters.branch = branch;
     if (year) filters.year = parseInt(year);
     if (section) filters.section = section;
-    if (search) filters.search = search;
+    if (week) filters.week = week;
     if (attempted) filters.attempted = attempted;
 
     const students = await getStudentsForExport(filters);
@@ -289,7 +454,7 @@ export const deleteAssessmentController = async (req, res) => {
 // Get rankings
 export const getRankingsController = async (req, res) => {
   try {
-    const { week, branch, year } = req.query;
+    const { week, branch, year, section } = req.query;
 
     if (!week) {
       return res.status(400).json({
@@ -301,6 +466,7 @@ export const getRankingsController = async (req, res) => {
     const filters = {};
     if (branch) filters.branch = branch;
     if (year) filters.year = parseInt(year);
+    if (section) filters.section = section;
 
     const rankings = await getRankings(week, filters);
 
@@ -361,19 +527,29 @@ export const getDashboardStats = async (req, res) => {
       { name: '0-10', min: 0, max: 10, count: 0 },
     ];
 
-    studentScores.forEach((student) => {
-      const score = Number(student.highestTotal);
-      if (score >= 91) scoreBuckets[0].count += 1;
-      else if (score >= 81) scoreBuckets[1].count += 1;
-      else if (score >= 71) scoreBuckets[2].count += 1;
-      else if (score >= 61) scoreBuckets[3].count += 1;
-      else if (score >= 51) scoreBuckets[4].count += 1;
-      else if (score >= 41) scoreBuckets[5].count += 1;
-      else if (score >= 31) scoreBuckets[6].count += 1;
-      else if (score >= 21) scoreBuckets[7].count += 1;
-      else if (score >= 11) scoreBuckets[8].count += 1;
-      else scoreBuckets[9].count += 1;
-    });
+    // Compute marks distribution as average count across all weeks
+    const distinctWeeks = await WeeklyAssessment.distinct('week');
+
+    if (distinctWeeks && distinctWeeks.length > 0) {
+      // For each bucket, sum counts across weeks then average
+      for (let i = 0; i < scoreBuckets.length; i++) {
+        const bucket = scoreBuckets[i];
+        let totalCountAcrossWeeks = 0;
+
+        for (const wk of distinctWeeks) {
+          const countForWeek = await WeeklyAssessment.countDocuments({
+            week: wk,
+            total: { $gte: bucket.min, $lte: bucket.max },
+          });
+          totalCountAcrossWeeks += countForWeek;
+        }
+
+        // Average across weeks (rounded)
+        bucket.count = Math.round(totalCountAcrossWeeks / distinctWeeks.length);
+      }
+    } else {
+      // Fallback: if no weeks present, keep all counts at 0
+    }
 
     const weekOrder = ['Week 1', 'Week 2', 'Week 3', 'Grand Test'];
 
@@ -469,7 +645,13 @@ export const getDashboardStats = async (req, res) => {
       week: item.week || 'N/A',
     }));
 
-    const attemptedStudentIds = await WeeklyAssessment.distinct('studentId');
+    // Count students who attempted the current week only
+    const startDate = new Date(new Date().getFullYear(), 0, 1);
+    const daysDiff = (new Date() - startDate) / (1000 * 60 * 60 * 24);
+    const weekNumber = Math.ceil((daysDiff + startDate.getDay() + 1) / 7);
+    const currentWeek = weekNumber === 9 ? 'Grand Test' : `Week ${Math.min(weekNumber, 9)}`;
+
+    const attemptedStudentIds = await WeeklyAssessment.distinct('studentId', { week: currentWeek });
     const attemptedStudents = attemptedStudentIds.length;
     const notAttemptedStudents = await Student.countDocuments({
       _id: {
@@ -477,14 +659,16 @@ export const getDashboardStats = async (req, res) => {
       },
     });
 
-    // Count weekly test submissions (Week 1-3) and grand test submissions
+    // Count weekly test submissions (exclude Grand Test) and grand test submissions
     const weeklyAssessmentsCount = await WeeklyAssessment.countDocuments({
-      week: { $in: ['Week 1', 'Week 2', 'Week 3'] },
+      week: { $ne: 'Grand Test' },
     });
-    const weeklyTestTypesCount = 3; // Week 1-3
+
+    // Compute number of distinct weeks configured (exclude Grand Test from "weeks")
+    const totalWeeks = await WeekSubmissionWindow.countDocuments({ week: { $ne: 'Grand Test' } });
 
     const grandAssessmentsCount = await WeeklyAssessment.countDocuments({ week: 'Grand Test' });
-    const grandTestTypesCount = 1; // Grand Test
+    const grandTestTypesCount = await WeekSubmissionWindow.countDocuments({ week: 'Grand Test' });
 
     const recentActivities = await AdminActivityLog.find()
       .sort({ timestamp: -1 })
@@ -497,6 +681,7 @@ export const getDashboardStats = async (req, res) => {
         totalStudents,
         attemptedStudents,
         notAttemptedStudents,
+        currentWeek,
         todayAssessments,
         highestScore,
         averageScore,
@@ -504,7 +689,7 @@ export const getDashboardStats = async (req, res) => {
         weeklyAverageScores,
         weeklyTests: {
           submissions: weeklyAssessmentsCount,
-          types: weeklyTestTypesCount,
+          types: totalWeeks,
         },
         grandTests: {
           submissions: grandAssessmentsCount,
@@ -571,8 +756,22 @@ export const getActivityLogs = async (req, res) => {
 // Get submission windows
 export const getSubmissionWindowsController = async (req, res) => {
   try {
-    const windows = await WeekSubmissionWindow.find().sort('week');
-    
+    const windows = await WeekSubmissionWindow.find();
+    const weekOrder = ['Week 1', 'Week 2', 'Week 3', 'Grand Test'];
+
+    windows.sort((a, b) => {
+      const aIndex = weekOrder.indexOf(a.week);
+      const bIndex = weekOrder.indexOf(b.week);
+
+      if (aIndex !== -1 || bIndex !== -1) {
+        if (aIndex === -1) return 1;
+        if (bIndex === -1) return -1;
+        return aIndex - bIndex;
+      }
+
+      return a.week.localeCompare(b.week);
+    });
+
     res.status(200).json({
       success: true,
       windows,
@@ -589,7 +788,17 @@ export const getSubmissionWindowsController = async (req, res) => {
 export const updateSubmissionWindowController = async (req, res) => {
   try {
     const { week } = req.params;
-    const { isOpen, openDate, closeDate, description, maxAttempts } = req.body;
+    const {
+      isOpen,
+      openDate,
+      closeDate,
+      description,
+      maxAttempts,
+      allowAptitude,
+      allowVerbal,
+      allowCoding,
+      allowTotal,
+    } = req.body;
 
     let window = await WeekSubmissionWindow.findOne({ week });
 
@@ -600,6 +809,10 @@ export const updateSubmissionWindowController = async (req, res) => {
         isOpen: isOpen || false,
         openDate,
         closeDate,
+        allowAptitude: allowAptitude !== undefined ? allowAptitude : true,
+        allowVerbal: allowVerbal !== undefined ? allowVerbal : true,
+        allowCoding: allowCoding !== undefined ? allowCoding : true,
+        allowTotal: allowTotal !== undefined ? allowTotal : true,
         description,
         maxAttempts,
       });
@@ -608,6 +821,10 @@ export const updateSubmissionWindowController = async (req, res) => {
       if (isOpen !== undefined) window.isOpen = isOpen;
       if (openDate) window.openDate = openDate;
       if (closeDate) window.closeDate = closeDate;
+      if (allowAptitude !== undefined) window.allowAptitude = allowAptitude;
+      if (allowVerbal !== undefined) window.allowVerbal = allowVerbal;
+      if (allowCoding !== undefined) window.allowCoding = allowCoding;
+      if (allowTotal !== undefined) window.allowTotal = allowTotal;
       if (description !== undefined) window.description = description;
       if (maxAttempts !== undefined) window.maxAttempts = maxAttempts;
     }
@@ -618,6 +835,32 @@ export const updateSubmissionWindowController = async (req, res) => {
       success: true,
       message: 'Submission window updated successfully',
       window,
+    });
+  } catch (error) {
+    res.status(400).json({
+      success: false,
+      message: error.message,
+    });
+  }
+};
+
+export const deleteSubmissionWindowController = async (req, res) => {
+  try {
+    const { week } = req.params;
+
+    const deletedWindow = await WeekSubmissionWindow.findOneAndDelete({ week });
+
+    if (!deletedWindow) {
+      return res.status(404).json({
+        success: false,
+        message: 'Submission window not found',
+      });
+    }
+
+    res.status(200).json({
+      success: true,
+      message: 'Submission window deleted successfully',
+      week,
     });
   } catch (error) {
     res.status(400).json({

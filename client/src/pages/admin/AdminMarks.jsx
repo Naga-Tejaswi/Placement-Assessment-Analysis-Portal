@@ -5,8 +5,10 @@ import { Card, Button, Input, Select } from '../../components/common/FormElement
 import { LoadingSkeleton } from '../../components/common/LoadingSkeleton';
 import { useToast } from '../../hooks/useToast';
 import { submitAssessment, getRankings } from '../../services/authService';
+import api from '../../services/api';
 import { Plus, BarChart3, TrendingUp } from 'lucide-react';
 import { useState as useStateCallback } from 'react';
+import { sortWeeks } from '../../utils/weekUtils';
 
 export const AdminMarks = () => {
   const [studentId, setStudentId] = useState('');
@@ -18,9 +20,29 @@ export const AdminMarks = () => {
   const [rankingWeek, setRankingWeek] = useState('Week 1');
   const [rankings, setRankings] = useState([]);
   const [showRankings, setShowRankings] = useState(false);
+  const [weeks, setWeeks] = useState(['Week 1']);
   const { addToast } = useToast();
 
-  const weeks = ['Week 1', 'Week 2', 'Week 3', 'Grand Test'];
+  useEffect(() => {
+    fetchAvailableWeeks();
+  }, []);
+
+  const fetchAvailableWeeks = async () => {
+    try {
+      const res = await api.get('/admin/submission-windows');
+      const availableWeeks = sortWeeks((res.data.windows || []).map((window) => window.week));
+      const nextWeeks = availableWeeks.length > 0 ? availableWeeks : ['Week 1'];
+      setWeeks(nextWeeks);
+      if (!nextWeeks.includes(week)) {
+        setWeek(nextWeeks[0]);
+      }
+      if (!nextWeeks.includes(rankingWeek)) {
+        setRankingWeek(nextWeeks[0]);
+      }
+    } catch (error) {
+      addToast(error.response?.data?.message || 'Failed to load available weeks', 'error');
+    }
+  };
 
   const handleSubmit = async (e) => {
     e.preventDefault();
@@ -133,7 +155,7 @@ export const AdminMarks = () => {
 
               <Input
                 type="number"
-                label="Coding (0-100)"
+                label="Programming (0-100)"
                 placeholder="Enter marks"
                 value={coding}
                 onChange={(e) => setCoding(e.target.value)}
@@ -200,10 +222,10 @@ export const AdminMarks = () => {
                       Verbal
                     </th>
                     <th className="px-6 py-3 text-center text-sm font-semibold text-gray-700">
-                      Coding
+                      Programming
                     </th>
                     <th className="px-6 py-3 text-center text-sm font-semibold text-gray-700">
-                      Total
+                      Assessment Score
                     </th>
                   </tr>
                 </thead>

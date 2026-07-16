@@ -1,6 +1,6 @@
 import React from 'react';
 import { BrowserRouter as Router, Routes, Route, Navigate } from 'react-router-dom';
-import { AuthProvider } from './context/AuthContext';
+import { AuthProvider, AuthContext } from './context/AuthContext';
 import { ToastProvider, ToastContext } from './context/ToastContext';
 import { ProtectedRoute } from './components/common/ProtectedRoute';
 import { ToastContainer } from './components/common/Toast';
@@ -17,6 +17,7 @@ import { StudentAnalytics } from './pages/student/StudentAnalytics';
 // Admin Pages
 import { AdminDashboard } from './pages/admin/AdminDashboard';
 import { AdminStudents } from './pages/admin/AdminStudents';
+import { AdminAddStudent } from './pages/admin/AdminAddStudent';
 import { AdminMarks } from './pages/admin/AdminMarks';
 import { AdminRankings } from './pages/admin/AdminRankings';
 import { AdminSubmissionWindows } from './pages/admin/AdminSubmissionWindows';
@@ -75,6 +76,14 @@ const App = () => {
               }
             />
             <Route
+              path="/admin/add-student"
+              element={
+                <ProtectedRoute userType="admin">
+                  <AdminAddStudent />
+                </ProtectedRoute>
+              }
+            />
+            <Route
               path="/admin/marks"
               element={
                 <ProtectedRoute userType="admin">
@@ -99,9 +108,9 @@ const App = () => {
               }
             />
 
-            {/* Default redirect */}
-            <Route path="/" element={<Navigate to="/login" replace />} />
-            <Route path="*" element={<Navigate to="/login" replace />} />
+            {/* Default redirect - send authenticated users to their dashboards */}
+            <Route path="/" element={<HomeRedirect />} />
+            <Route path="*" element={<HomeRedirect />} />
           </Routes>
 
           {/* Toast Container */}
@@ -120,3 +129,15 @@ const ToastContextConsumer = () => {
 };
 
 export default App;
+
+// Redirects to appropriate page based on auth
+const HomeRedirect = () => {
+  const { isAuthenticated, user } = React.useContext(AuthContext);
+
+  if (isAuthenticated && user) {
+    if (user.userType === 'student') return <Navigate to="/dashboard" replace />;
+    if (user.userType === 'admin') return <Navigate to="/admin/dashboard" replace />;
+  }
+
+  return <Navigate to="/login" replace />;
+};

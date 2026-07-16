@@ -54,6 +54,13 @@ export const getWeeks = () => {
   return ['Week 1', 'Week 2', 'Week 3', 'Grand Test'];
 };
 
+export const formatScore = (value) => {
+  if (value === null || value === undefined || value === '') {
+    return 'N/A';
+  }
+  return Math.round(value);
+};
+
 export const calculateGPA = (percentage) => {
   return (percentage / 100) * 4.0;
 };

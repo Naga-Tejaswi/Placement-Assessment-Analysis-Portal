@@ -14,19 +14,16 @@ const weeklyAssessmentSchema = new mongoose.Schema(
     },
     aptitude: {
       type: Number,
-      required: [true, 'Please provide aptitude marks'],
       min: 0,
       max: 100,
     },
     verbal: {
       type: Number,
-      required: [true, 'Please provide verbal marks'],
       min: 0,
       max: 100,
     },
     coding: {
       type: Number,
-      required: [true, 'Please provide coding marks'],
       min: 0,
       max: 100,
     },
@@ -68,15 +65,23 @@ weeklyAssessmentSchema.index({ studentId: 1, week: 1 }, { unique: true });
 
 // Middleware to calculate total before saving
 weeklyAssessmentSchema.pre('save', function (next) {
-  // If a manual total was provided (non-zero), preserve it.
-  // Otherwise compute average of the three sections.
-  if (typeof this.total === 'number' && this.total > 0) {
+  const providedMarks = [this.aptitude, this.verbal, this.coding].filter(
+    (mark) => typeof mark === 'number' && !Number.isNaN(mark)
+  );
+
+  if (typeof this.total === 'number' && !Number.isNaN(this.total) && this.total > 0) {
     this.percentage = this.total;
-  } else {
-    const avg = (this.aptitude + this.verbal + this.coding) / 3;
+  } else if (providedMarks.length > 0) {
+    const avg =
+      providedMarks.reduce((sum, mark) => sum + mark, 0) / providedMarks.length;
     this.total = avg;
     this.percentage = avg;
+  } else {
+    this.total = 0;
+    this.percentage = 0;
+    this.remarks = 'N/A';
   }
+
   next();
 });
 

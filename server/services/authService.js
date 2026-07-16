@@ -30,24 +30,26 @@ const getOrCreateAdminAccount = async (email) => {
     return null;
   }
 
+  let admin = await Admin.findOne({ email: normalizedEmail });
+  if (admin) {
+    return admin;
+  }
+
   if (!isConfiguredAdminEmail(normalizedEmail)) {
     return null;
   }
 
-  let admin = await Admin.findOne({ email: normalizedEmail });
-  if (!admin) {
-    const baseName = normalizedEmail.split('@')[0] || 'Admin';
-    const name = baseName
-      .replace(/[^a-zA-Z0-9]+/g, ' ')
-      .trim()
-      .replace(/\b\w/g, (char) => char.toUpperCase()) || 'Admin';
+  const baseName = normalizedEmail.split('@')[0] || 'Admin';
+  const name = baseName
+    .replace(/[^a-zA-Z0-9]+/g, ' ')
+    .trim()
+    .replace(/\b\w/g, (char) => char.toUpperCase()) || 'Admin';
 
-    admin = await Admin.create({
-      name,
-      email: normalizedEmail,
-      role: 'admin',
-    });
-  }
+  admin = await Admin.create({
+    name,
+    email: normalizedEmail,
+    role: 'admin',
+  });
 
   return admin;
 };

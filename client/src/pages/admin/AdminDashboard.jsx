@@ -64,47 +64,74 @@ export const AdminDashboard = () => {
 
         {/* Stats Cards */}
         <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-4 gap-6">
-          {/* Weekly Tests (submissions / types) */}
-          <Card className="border-l-4 border-blue-600 hover:shadow-lg">
+          {/* Number of students attempted */}
+          <Card
+            className="border-l-4 border-blue-600 hover:shadow-lg cursor-pointer"
+            onClick={() => navigate('/admin/students?attempted=attempted')}
+            role="button"
+            tabIndex={0}
+            onKeyDown={(e) => e.key === 'Enter' && navigate('/admin/students?attempted=attempted')}
+          >
             <div className="flex items-center justify-between">
               <div>
-                <p className="text-gray-600 text-sm">Weekly Tests (submissions / types)</p>
+                <p className="text-gray-600 text-sm">Students Attempted</p>
                 <p className="text-3xl font-bold text-blue-600 mt-2">
-                  {`${stats?.weeklyTests?.submissions || 0} / ${stats?.weeklyTests?.types || 0}`}
+                  {stats?.attemptedStudents || 0}
                 </p>
+                <p className="text-xs text-gray-500 mt-1">for current week</p>
               </div>
               <Users className="w-10 h-10 text-blue-600 opacity-20" />
             </div>
           </Card>
 
-          {/* Grand Tests (submissions / types) */}
-          <Card className="border-l-4 border-green-600 hover:shadow-lg">
+          {/* No. of weeks / Total Grand Test attempted */}
+          <Card
+            className="border-l-4 border-cyan-600 hover:shadow-lg cursor-pointer"
+            onClick={() => navigate('/admin/submission-windows')}
+            role="button"
+            tabIndex={0}
+            onKeyDown={(e) => e.key === 'Enter' && navigate('/admin/submission-windows')}
+          >
             <div className="flex items-center justify-between">
               <div>
-                <p className="text-gray-600 text-sm">Grand Tests (submissions / types)</p>
-                <p className="text-3xl font-bold text-green-600 mt-2">
-                  {`${stats?.grandTests?.submissions || 0} / ${stats?.grandTests?.types || 0}`}
+                <p className="text-gray-600 text-sm">No. of weeks / Total Grand Test attempted</p>
+                <p className="text-3xl font-bold text-cyan-600 mt-2">
+                  {`${stats?.weeklyTests?.types || 0} / ${stats?.grandTests?.submissions || 0}`}
                 </p>
               </div>
-              <Clock className="w-10 h-10 text-green-600 opacity-20" />
+              <Clock className="w-10 h-10 text-cyan-600 opacity-20" />
             </div>
           </Card>
 
+          {/* Grand Test card removed per request */}
+
           {/* Not Attempted Students */}
-          <Card className="border-l-4 border-purple-600 hover:shadow-lg">
+          <Card className="border-l-4 border-purple-600 hover:shadow-lg cursor-pointer"
+            onClick={() => navigate('/admin/students?attempted=unattempted')}
+            role="button"
+            tabIndex={0}
+            onKeyDown={(e) => e.key === 'Enter' && navigate('/admin/students?attempted=unattempted')}
+          >
             <div className="flex items-center justify-between">
               <div>
-                <p className="text-gray-600 text-sm">No of students not attempted</p>
+                <p className="text-gray-600 text-sm">Students Not Attempted</p>
                 <p className="text-3xl font-bold text-purple-600 mt-2">
                   {stats?.notAttemptedStudents || 0}
                 </p>
+                <p className="text-xs text-gray-500 mt-1">for current week</p>
               </div>
               <BarChart3 className="w-10 h-10 text-purple-600 opacity-20" />
             </div>
           </Card>
 
           {/* Highest Score */}
-          <Card className="border-l-4 border-amber-600 hover:shadow-lg">
+          <Card
+            className="border-l-4 border-amber-600 hover:shadow-lg cursor-pointer"
+            onClick={() => navigate('/admin/students?highestScore=true')}
+            role="button"
+            tabIndex={0}
+            onKeyDown={(e) => e.key === 'Enter' && navigate('/admin/students?highestScore=true')}
+          >
             <div className="flex items-center justify-between">
               <div>
                 <p className="text-gray-600 text-sm">Highest Score</p>

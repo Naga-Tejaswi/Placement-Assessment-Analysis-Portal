@@ -15,6 +15,7 @@ const adminActivityLogSchema = new mongoose.Schema(
         'UPDATE_STUDENT',
         'DELETE_STUDENT',
         'BULK_UPLOAD_STUDENTS',
+        'BULK_UPLOAD_STUDENTS_FILE',
         'ADD_MARKS',
         'UPDATE_MARKS',
         'DELETE_MARKS',

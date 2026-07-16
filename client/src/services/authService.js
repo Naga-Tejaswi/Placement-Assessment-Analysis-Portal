@@ -35,6 +35,11 @@ export const getStudentAssessments = () => {
   return api.get('/student/assessments');
 };
 
+// Get all submission windows available to students
+export const getSubmissionWindows = () => {
+  return api.get('/student/submission-windows');
+};
+
 // Get specific week assessment
 export const getWeekAssessment = (week) => {
   return api.get(`/student/week/${week}`);
@@ -106,6 +111,21 @@ export const exportStudents = (params) => {
 // Admin: Bulk upload students
 export const bulkUploadStudents = (students) => {
   return api.post('/admin/students/bulk-upload', { students });
+};
+
+// Admin: Upload a student sheet file
+export const uploadStudentFile = (formData) => {
+  return api.post('/admin/students/bulk-upload-file', formData);
+};
+
+// Admin: List uploaded student files
+export const getUploadedFiles = () => {
+  return api.get('/admin/students/uploaded-files');
+};
+
+// Admin: Delete an uploaded student file
+export const deleteUploadedFile = (id) => {
+  return api.delete(`/admin/students/uploaded-files/${id}`);
 };
 
 // Admin: Get activity logs
