@@ -35,9 +35,9 @@ export const AdminStudents = () => {
   const [isEditingAssessment, setIsEditingAssessment] = useState(false);
   const [editForm, setEditForm] = useState({ aptitude: '', verbal: '', coding: '', total: '' });
   const [weeks, setWeeks] = useState(['Week 1', 'Week 2', 'Week 3', 'Grand Test']);
-  const branches = ['CSE', 'ECE', 'ME', 'CE', 'EE'];
+  const branches = ['CSE', 'ECE', 'IT', 'EEE', 'MECH', 'AIDS', 'AIML', 'CIVIL'];
   const years = [1, 2, 3, 4];
-  const sections = ['A', 'B', 'C', 'D'];
+  const sections = ['A', 'B', 'C', 'D', 'E', 'F', 'G'];
 
   useEffect(() => {
     const attemptedParam = searchParams.get('attempted');
@@ -500,13 +500,7 @@ student2@mictech.edu.in,Jane Smith,STU002,2,CSE,B,9876543211
         {/* Filters */}
         <Card>
           <h3 className="font-bold text-gray-800 mb-4">Filters</h3>
-          <div className="grid grid-cols-1 md:grid-cols-5 gap-4">
-              <Select
-              value={filters.week}
-              onChange={(e) => handleFilterChange('week', e.target.value)}
-              options={weeks.map((w) => ({ label: w, value: w }))}
-              placeholder="Select Week"
-            />
+          <div className="grid grid-cols-1 md:grid-cols-4 gap-4">
             <Select
               value={filters.branch}
               onChange={(e) => handleFilterChange('branch', e.target.value)}
@@ -524,16 +518,6 @@ student2@mictech.edu.in,Jane Smith,STU002,2,CSE,B,9876543211
               onChange={(e) => handleFilterChange('section', e.target.value)}
               options={sections.map((s) => ({ label: `Section ${s}`, value: s }))}
               placeholder="Section"
-            />
-            <Select
-              value={filters.attempted}
-              onChange={(e) => handleFilterChange('attempted', e.target.value)}
-              options={[
-                { label: 'All Students', value: '' },
-                { label: 'Attempted', value: 'attempted' },
-                { label: 'Unattempted', value: 'unattempted' },
-              ]}
-              placeholder="Filter"
             />
             <Button
               variant="secondary"

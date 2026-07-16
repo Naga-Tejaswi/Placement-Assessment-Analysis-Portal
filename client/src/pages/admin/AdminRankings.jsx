@@ -26,6 +26,7 @@ export const AdminRankings = () => {
   const [selectedYear, setSelectedYear] = useState('');
   const [selectedBranch, setSelectedBranch] = useState('');
   const [selectedSection, setSelectedSection] = useState('');
+  const [selectedAttempted, setSelectedAttempted] = useState('');
   const [filterOptions, setFilterOptions] = useState({
     branches: [],
     years: [],
@@ -55,7 +56,7 @@ export const AdminRankings = () => {
 
   useEffect(() => {
     fetchRankings();
-  }, [selectedWeek, selectedYear, selectedBranch, selectedSection]);
+  }, [selectedWeek, selectedYear, selectedBranch, selectedSection, selectedAttempted]);
 
   const fetchAvailableWeeks = async () => {
     try {
@@ -79,6 +80,7 @@ export const AdminRankings = () => {
         year: selectedYear || undefined,
         branch: selectedBranch || undefined,
         section: selectedSection || undefined,
+        attempted: selectedAttempted || undefined,
       });
       const rankedStudents = response.data.rankings || [];
       setRankings(rankedStudents);
@@ -209,7 +211,7 @@ export const AdminRankings = () => {
             </button>
           </div>
 
-          <div className="mt-4 grid grid-cols-1 md:grid-cols-4 gap-4">
+          <div className="mt-4 grid grid-cols-1 md:grid-cols-5 gap-4">
             <label className="text-sm font-medium text-gray-700">
               <span className="mb-1 block">Year</span>
               <select
@@ -255,6 +257,19 @@ export const AdminRankings = () => {
                     {section}
                   </option>
                 ))}
+              </select>
+            </label>
+
+            <label className="text-sm font-medium text-gray-700">
+              <span className="mb-1 block">Filter</span>
+              <select
+                value={selectedAttempted}
+                onChange={(e) => setSelectedAttempted(e.target.value)}
+                className="w-full rounded-lg border border-gray-300 bg-white px-3 py-2 text-gray-700 focus:border-blue-500 focus:outline-none"
+              >
+                <option value="">All Students</option>
+                <option value="attempted">Attempted</option>
+                <option value="unattempted">Unattempted</option>
               </select>
             </label>
 
