@@ -451,15 +451,36 @@ export const deleteAssessmentController = async (req, res) => {
   }
 };
 
+const findActiveSubmissionWindow = async () => {
+  const now = new Date();
+  let activeWindow = await WeekSubmissionWindow.findOne({ isOpen: true });
+
+  if (!activeWindow) {
+    activeWindow = await WeekSubmissionWindow.findOne({
+      openDate: { $lte: now },
+      closeDate: { $gte: now },
+    });
+  }
+
+  return activeWindow;
+};
+
 // Get rankings
 export const getRankingsController = async (req, res) => {
   try {
     const { week, branch, year, section } = req.query;
 
-    if (!week) {
-      return res.status(400).json({
-        success: false,
-        message: 'Week is required',
+    let effectiveWeek = week;
+    if (!effectiveWeek) {
+      const activeWindow = await findActiveSubmissionWindow();
+      effectiveWeek = activeWindow?.week;
+    }
+
+    if (!effectiveWeek) {
+      return res.status(200).json({
+        success: true,
+        rankings: [],
+        message: 'No active submission window found',
       });
     }
 
@@ -468,7 +489,7 @@ export const getRankingsController = async (req, res) => {
     if (year) filters.year = parseInt(year);
     if (section) filters.section = section;
 
-    const rankings = await getRankings(week, filters);
+    const rankings = await getRankings(effectiveWeek, filters);
 
     res.status(200).json({
       success: true,
@@ -485,13 +506,17 @@ export const getRankingsController = async (req, res) => {
 // Get dashboard stats
 export const getDashboardStats = async (req, res) => {
   try {
-    // Determine current week first
-    let currentWeek = 'Week 1';
-    const openWindow = await WeekSubmissionWindow.findOne({ isOpen: true });
-    if (openWindow) {
-      currentWeek = openWindow.week;
+    const activeWindow = await findActiveSubmissionWindow();
+
+    if (!activeWindow) {
+      return res.status(200).json({
+        success: true,
+        stats: null,
+        message: 'No active submission window found',
+      });
     }
 
+    const currentWeek = activeWindow.week;
     const totalStudents = await Student.countDocuments();
     const todayAssessments = await WeeklyAssessment.countDocuments({
       week: currentWeek,
@@ -501,7 +526,6 @@ export const getDashboardStats = async (req, res) => {
       },
     });
 
-    // Get scores for current week only
     const currentWeekAssessments = await WeeklyAssessment.find({ week: currentWeek });
     const highestScore =
       currentWeekAssessments.length > 0
@@ -528,7 +552,6 @@ export const getDashboardStats = async (req, res) => {
       { name: '0-10', min: 0, max: 10, count: 0 },
     ];
 
-    // Compute marks distribution for current week only
     for (let i = 0; i < scoreBuckets.length; i++) {
       const bucket = scoreBuckets[i];
       const countForWeek = await WeeklyAssessment.countDocuments({
@@ -538,71 +561,8 @@ export const getDashboardStats = async (req, res) => {
       bucket.count = countForWeek;
     }
 
-    const weekOrder = ['Week 1', 'Week 2', 'Week 3', 'Grand Test'];
-
-    const weeklyAverageData = await WeeklyAssessment.aggregate([
-      {
-        $group: {
-          _id: '$week',
-          averageScore: { $avg: '$total' },
-          count: { $sum: 1 },
-        },
-      },
-    ]);
-
-    const weeklyAverageScores = weekOrder.map((week) => {
-      const weekData = weeklyAverageData.find((item) => item._id === week);
-      return {
-        week,
-        averageScore: weekData ? Math.round(weekData.averageScore) : 0,
-        assessments: weekData ? weekData.count : 0,
-      };
-    });
-
-    const weeklyTop50Data = await WeeklyAssessment.aggregate([
-      { $match: { week: { $in: weekOrder } } },
-      { $sort: { week: 1, total: -1 } },
-      {
-        $group: {
-          _id: '$week',
-          totals: { $push: '$total' },
-        },
-      },
-      {
-        $project: {
-          topTotals: { $slice: ['$totals', 50] },
-        },
-      },
-      {
-        $project: {
-          averageTop50: {
-            $cond: [
-              { $gt: [{ $size: '$topTotals' }, 0] },
-              { $avg: '$topTotals' },
-              0,
-            ],
-          },
-        },
-      },
-    ]);
-
-    const weeklyTop50Averages = weekOrder.map((week) => {
-      const weekData = weeklyTop50Data.find((item) => item._id === week);
-      return {
-        week,
-        averageTop50: weekData ? Math.round(weekData.averageTop50) : 0,
-      };
-    });
-
-    const averageTop50AllWeeks =
-      weeklyTop50Averages.length > 0
-        ? Math.round(
-            weeklyTop50Averages.reduce((sum, item) => sum + item.averageTop50, 0) /
-              weeklyTop50Averages.length
-          )
-        : 0;
-
     const topStudentsData = await WeeklyAssessment.aggregate([
+      { $match: { week: currentWeek } },
       { $sort: { total: -1 } },
       { $limit: 50 },
       {
@@ -632,8 +592,9 @@ export const getDashboardStats = async (req, res) => {
       week: item.week || 'N/A',
     }));
 
-    // Count students who attempted the current week only
-    const attemptedStudentIds = await WeeklyAssessment.distinct('studentId', { week: currentWeek });
+    const attemptedStudentIds = await WeeklyAssessment.distinct('studentId', {
+      week: currentWeek,
+    });
     const attemptedStudents = attemptedStudentIds.length;
     const notAttemptedStudents = await Student.countDocuments({
       _id: {
@@ -641,18 +602,15 @@ export const getDashboardStats = async (req, res) => {
       },
     });
 
-    // Count submissions and submission windows for current week only
-    const currentWeekAssessmentsCount = await WeeklyAssessment.countDocuments({
-      week: currentWeek,
-    });
+    const averageTop50AllWeeks =
+      topStudents.length > 0
+        ? Math.round(topStudents.reduce((sum, item) => sum + item.score, 0) / topStudents.length)
+        : 0;
 
-    // Get current week submission window info
+    const currentWeekAssessmentsCount = currentWeekAssessments.length;
+
     const currentWeekWindow = await WeekSubmissionWindow.findOne({ week: currentWeek });
     const currentWeekCount = currentWeekWindow ? 1 : 0;
-
-    // For Grand Test, count separately
-    const grandAssessmentsCount = await WeeklyAssessment.countDocuments({ week: 'Grand Test' });
-    const grandTestTypesCount = await WeekSubmissionWindow.countDocuments({ week: 'Grand Test' });
 
     const recentActivities = await AdminActivityLog.find()
       .sort({ timestamp: -1 })
@@ -662,25 +620,20 @@ export const getDashboardStats = async (req, res) => {
     res.status(200).json({
       success: true,
       stats: {
+        activeWindowId: activeWindow._id,
+        currentWeek,
         totalStudents,
         attemptedStudents,
         notAttemptedStudents,
-        currentWeek,
         todayAssessments,
         highestScore,
         averageScore,
         marksDistribution: scoreBuckets,
-        weeklyAverageScores,
         weeklyTests: {
           submissions: currentWeekAssessmentsCount,
           types: currentWeekCount,
         },
-        grandTests: {
-          submissions: grandAssessmentsCount,
-          types: grandTestTypesCount,
-        },
         averageTop50AllWeeks,
-        weeklyTop50Averages,
         topStudents,
       },
       recentActivities: recentActivities.map((activity) => ({

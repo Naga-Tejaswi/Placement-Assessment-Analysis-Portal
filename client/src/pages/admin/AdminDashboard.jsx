@@ -51,6 +51,38 @@ export const AdminDashboard = () => {
     );
   }
 
+  if (!stats) {
+    return (
+      <DashboardLayout>
+        <div className="space-y-8">
+          <div>
+            <h1 className="text-4xl font-bold text-gray-800">Admin Dashboard</h1>
+            <p className="text-gray-600 mt-2">
+              Overview of system statistics and recent activities
+            </p>
+          </div>
+          <Card className="bg-yellow-50 border-l-4 border-yellow-500">
+            <div className="flex items-center gap-4">
+              <div className="text-4xl">⚠️</div>
+              <div>
+                <h3 className="text-xl font-bold text-yellow-800">No Active Submission Window</h3>
+                <p className="text-yellow-700 mt-1">
+                  Please open a submission window to view dashboard statistics. Go to Submission Windows to set up an active assessment period.
+                </p>
+                <Button
+                  onClick={() => navigate('/admin/submission-windows')}
+                  className="mt-4 bg-yellow-600 hover:bg-yellow-700"
+                >
+                  Go to Submission Windows
+                </Button>
+              </div>
+            </div>
+          </Card>
+        </div>
+      </DashboardLayout>
+    );
+  }
+
   return (
     <DashboardLayout>
       <div className="space-y-8">

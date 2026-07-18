@@ -24,7 +24,7 @@ export const AdminRankings = () => {
   const [searchParams] = useSearchParams();
   const [rankings, setRankings] = useState([]);
   const [loading, setLoading] = useState(true);
-  const [selectedWeek, setSelectedWeek] = useState('Week 1');
+  const [selectedWeek, setSelectedWeek] = useState('');
   const [selectedYear, setSelectedYear] = useState('');
   const [selectedBranch, setSelectedBranch] = useState('');
   const [selectedSection, setSelectedSection] = useState('');
@@ -70,14 +70,31 @@ export const AdminRankings = () => {
     fetchRankings();
   }, [selectedWeek, selectedYear, selectedBranch, selectedSection, selectedAttempted]);
 
+  const getActiveWindow = (windows) => {
+    const now = new Date();
+    return windows.find((window) => {
+      if (window?.isOpen) return true;
+      if (window?.openDate && window?.closeDate) {
+        const openDate = new Date(window.openDate);
+        const closeDate = new Date(window.closeDate);
+        return openDate <= now && closeDate >= now;
+      }
+      return false;
+    });
+  };
+
   const fetchAvailableWeeks = async () => {
     try {
       const response = await api.get('/admin/submission-windows');
       const availableWeeks = sortWeeks((response.data.windows || []).map((window) => window.week));
-      const nextWeeks = availableWeeks.length > 0 ? availableWeeks : ['Week 1'];
+      const nextWeeks = availableWeeks.length > 0 ? availableWeeks : [];
       setWeeks(nextWeeks);
-      if (!nextWeeks.includes(selectedWeek)) {
-        setSelectedWeek(nextWeeks[0]);
+
+      const activeWindow = getActiveWindow(response.data.windows || []);
+      const initialWeek = activeWindow?.week || nextWeeks[0] || '';
+
+      if (!selectedWeek || !nextWeeks.includes(selectedWeek)) {
+        setSelectedWeek(initialWeek);
       }
     } catch (error) {
       addToast(error.response?.data?.message || 'Failed to load available weeks', 'error');
