@@ -646,10 +646,15 @@ export const getDashboardStats = async (req, res) => {
     }));
 
     // Count students who attempted the current week only
-    const startDate = new Date(new Date().getFullYear(), 0, 1);
-    const daysDiff = (new Date() - startDate) / (1000 * 60 * 60 * 24);
-    const weekNumber = Math.ceil((daysDiff + startDate.getDay() + 1) / 7);
-    const currentWeek = weekNumber === 9 ? 'Grand Test' : `Week ${Math.min(weekNumber, 9)}`;
+    // Find the currently open submission window
+    let currentWeek = 'Week 1';
+    const openWindow = await WeekSubmissionWindow.findOne({ isOpen: true });
+    if (openWindow) {
+      currentWeek = openWindow.week;
+    } else {
+      // If no open window, default to Week 1
+      currentWeek = 'Week 1';
+    }
 
     const attemptedStudentIds = await WeeklyAssessment.distinct('studentId', { week: currentWeek });
     const attemptedStudents = attemptedStudentIds.length;
