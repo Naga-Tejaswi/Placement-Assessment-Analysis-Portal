@@ -1,6 +1,7 @@
 import express from 'express';
 import cors from 'cors';
 import dotenv from 'dotenv';
+import fs from 'fs';
 import path from 'path';
 import { fileURLToPath } from 'url';
 import connectDB from './config/database.js';
@@ -78,12 +79,73 @@ app.get('/api/health', (req, res) => {
 
 // Serve frontend build in production or when available
 const clientBuildPath = path.join(__dirname, '..', 'client', 'dist');
+const clientAssetsPath = path.join(clientBuildPath, 'assets');
+
+const findLatestAsset = (extension) => {
+  try {
+    const files = fs.readdirSync(clientAssetsPath);
+    const matching = files
+      .filter((file) => file.startsWith('index-') && file.endsWith(extension))
+      .sort();
+    return matching.length > 0 ? matching[matching.length - 1] : null;
+  } catch (error) {
+    console.error('[ASSET FALLBACK] Failed to read assets directory:', error.message);
+    return null;
+  }
+};
+
+app.get('/assets/:assetName', (req, res, next) => {
+  const { assetName } = req.params;
+  const requestedFile = assetName;
+  const filePath = path.join(clientAssetsPath, requestedFile);
+
+  if (fs.existsSync(filePath)) {
+    return res.sendFile(filePath);
+  }
+
+  if (/^index-.*\.js$/.test(requestedFile)) {
+    const fallbackFile = findLatestAsset('.js');
+    if (fallbackFile) {
+      console.warn(`[ASSET FALLBACK] Redirecting missing ${requestedFile} to ${fallbackFile}`);
+      return res.sendFile(path.join(clientAssetsPath, fallbackFile));
+    }
+  }
+
+  if (/^index-.*\.css$/.test(requestedFile)) {
+    const fallbackFile = findLatestAsset('.css');
+    if (fallbackFile) {
+      console.warn(`[ASSET FALLBACK] Redirecting missing ${requestedFile} to ${fallbackFile}`);
+      return res.sendFile(path.join(clientAssetsPath, fallbackFile));
+    }
+  }
+
+  return res.status(404).send('Asset not found');
+});
+
 app.use('/assets', (req, res, next) => {
   console.log(`[STATIC ASSET] ${req.method} ${req.originalUrl}`);
   next();
 });
-app.use('/assets', express.static(path.join(clientBuildPath, 'assets'), { fallthrough: false }));
-app.use(express.static(clientBuildPath, { fallthrough: true }));
+app.use(
+  '/assets',
+  express.static(path.join(clientBuildPath, 'assets'), {
+    fallthrough: false,
+    setHeaders: (res, filePath) => {
+      // Cache hashed static assets forever
+      res.setHeader('Cache-Control', 'public, max-age=31536000, immutable');
+    },
+  })
+);
+app.use(
+  express.static(clientBuildPath, {
+    fallthrough: true,
+    setHeaders: (res, filePath) => {
+      if (path.basename(filePath) === 'index.html') {
+        res.setHeader('Cache-Control', 'no-store, no-cache, must-revalidate, proxy-revalidate');
+      }
+    },
+  })
+);
 
 // Serve frontend for all non-API routes
 app.get('*', (req, res, next) => {
