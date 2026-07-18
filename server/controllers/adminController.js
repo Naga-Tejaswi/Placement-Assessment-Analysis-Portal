@@ -485,32 +485,33 @@ export const getRankingsController = async (req, res) => {
 // Get dashboard stats
 export const getDashboardStats = async (req, res) => {
   try {
+    // Determine current week first
+    let currentWeek = 'Week 1';
+    const openWindow = await WeekSubmissionWindow.findOne({ isOpen: true });
+    if (openWindow) {
+      currentWeek = openWindow.week;
+    }
+
     const totalStudents = await Student.countDocuments();
     const todayAssessments = await WeeklyAssessment.countDocuments({
+      week: currentWeek,
       submittedDate: {
         $gte: new Date(new Date().setHours(0, 0, 0, 0)),
         $lt: new Date(new Date().setHours(23, 59, 59, 999)),
       },
     });
 
-    const studentScores = await WeeklyAssessment.aggregate([
-      {
-        $group: {
-          _id: '$studentId',
-          highestTotal: { $max: '$total' },
-        },
-      },
-    ]);
-
+    // Get scores for current week only
+    const currentWeekAssessments = await WeeklyAssessment.find({ week: currentWeek });
     const highestScore =
-      studentScores.length > 0
-        ? Math.max(...studentScores.map((item) => item.highestTotal))
+      currentWeekAssessments.length > 0
+        ? Math.max(...currentWeekAssessments.map((item) => item.total))
         : 0;
     const averageScore =
-      studentScores.length > 0
+      currentWeekAssessments.length > 0
         ? Math.round(
-            studentScores.reduce((sum, item) => sum + item.highestTotal, 0) /
-              studentScores.length
+            currentWeekAssessments.reduce((sum, item) => sum + item.total, 0) /
+              currentWeekAssessments.length
           )
         : 0;
 
@@ -527,28 +528,14 @@ export const getDashboardStats = async (req, res) => {
       { name: '0-10', min: 0, max: 10, count: 0 },
     ];
 
-    // Compute marks distribution as average count across all weeks
-    const distinctWeeks = await WeeklyAssessment.distinct('week');
-
-    if (distinctWeeks && distinctWeeks.length > 0) {
-      // For each bucket, sum counts across weeks then average
-      for (let i = 0; i < scoreBuckets.length; i++) {
-        const bucket = scoreBuckets[i];
-        let totalCountAcrossWeeks = 0;
-
-        for (const wk of distinctWeeks) {
-          const countForWeek = await WeeklyAssessment.countDocuments({
-            week: wk,
-            total: { $gte: bucket.min, $lte: bucket.max },
-          });
-          totalCountAcrossWeeks += countForWeek;
-        }
-
-        // Average across weeks (rounded)
-        bucket.count = Math.round(totalCountAcrossWeeks / distinctWeeks.length);
-      }
-    } else {
-      // Fallback: if no weeks present, keep all counts at 0
+    // Compute marks distribution for current week only
+    for (let i = 0; i < scoreBuckets.length; i++) {
+      const bucket = scoreBuckets[i];
+      const countForWeek = await WeeklyAssessment.countDocuments({
+        week: currentWeek,
+        total: { $gte: bucket.min, $lte: bucket.max },
+      });
+      bucket.count = countForWeek;
     }
 
     const weekOrder = ['Week 1', 'Week 2', 'Week 3', 'Grand Test'];
@@ -646,16 +633,6 @@ export const getDashboardStats = async (req, res) => {
     }));
 
     // Count students who attempted the current week only
-    // Find the currently open submission window
-    let currentWeek = 'Week 1';
-    const openWindow = await WeekSubmissionWindow.findOne({ isOpen: true });
-    if (openWindow) {
-      currentWeek = openWindow.week;
-    } else {
-      // If no open window, default to Week 1
-      currentWeek = 'Week 1';
-    }
-
     const attemptedStudentIds = await WeeklyAssessment.distinct('studentId', { week: currentWeek });
     const attemptedStudents = attemptedStudentIds.length;
     const notAttemptedStudents = await Student.countDocuments({
