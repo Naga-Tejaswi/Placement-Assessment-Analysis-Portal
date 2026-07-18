@@ -1,4 +1,5 @@
 import React, { useEffect, useState } from 'react';
+import { useSearchParams } from 'react-router-dom';
 import { DashboardLayout } from '../../components/layouts/DashboardLayout';
 import { Card } from '../../components/common/FormElements';
 import { LoadingSkeleton } from '../../components/common/LoadingSkeleton';
@@ -20,6 +21,7 @@ import {
 } from 'recharts';
 
 export const AdminRankings = () => {
+  const [searchParams] = useSearchParams();
   const [rankings, setRankings] = useState([]);
   const [loading, setLoading] = useState(true);
   const [selectedWeek, setSelectedWeek] = useState('Week 1');
@@ -38,6 +40,7 @@ export const AdminRankings = () => {
 
   const topOptions = [
     { label: 'All', value: '' },
+    { label: 'Top 1', value: '1' },
     { label: 'Top 10', value: '10' },
     { label: 'Top 50', value: '50' },
     { label: 'Top 100', value: '100' },
@@ -51,8 +54,17 @@ export const AdminRankings = () => {
   };
 
   useEffect(() => {
+    // Check for filter parameter from URL
+    const filterParam = searchParams.get('filter');
+    if (filterParam === 'attempted') {
+      setSelectedAttempted('attempted');
+    } else if (filterParam === 'unattempted') {
+      setSelectedAttempted('unattempted');
+    } else if (filterParam === 'topScore') {
+      setSelectedTop('1');
+    }
     fetchAvailableWeeks();
-  }, []);
+  }, [searchParams]);
 
   useEffect(() => {
     fetchRankings();

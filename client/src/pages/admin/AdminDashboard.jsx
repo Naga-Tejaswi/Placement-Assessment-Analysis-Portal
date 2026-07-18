@@ -67,10 +67,10 @@ export const AdminDashboard = () => {
           {/* Number of students attempted */}
           <Card
             className="border-l-4 border-blue-600 hover:shadow-lg cursor-pointer"
-            onClick={() => navigate('/admin/students?attempted=attempted')}
+            onClick={() => navigate('/admin/rankings?filter=attempted')}
             role="button"
             tabIndex={0}
-            onKeyDown={(e) => e.key === 'Enter' && navigate('/admin/students?attempted=attempted')}
+            onKeyDown={(e) => e.key === 'Enter' && navigate('/admin/rankings?filter=attempted')}
           >
             <div className="flex items-center justify-between">
               <div>
@@ -107,10 +107,10 @@ export const AdminDashboard = () => {
 
           {/* Not Attempted Students */}
           <Card className="border-l-4 border-purple-600 hover:shadow-lg cursor-pointer"
-            onClick={() => navigate('/admin/students?attempted=unattempted')}
+            onClick={() => navigate('/admin/rankings?filter=unattempted')}
             role="button"
             tabIndex={0}
-            onKeyDown={(e) => e.key === 'Enter' && navigate('/admin/students?attempted=unattempted')}
+            onKeyDown={(e) => e.key === 'Enter' && navigate('/admin/rankings?filter=unattempted')}
           >
             <div className="flex items-center justify-between">
               <div>
@@ -127,10 +127,10 @@ export const AdminDashboard = () => {
           {/* Highest Score */}
           <Card
             className="border-l-4 border-amber-600 hover:shadow-lg cursor-pointer"
-            onClick={() => navigate('/admin/students?highestScore=true')}
+            onClick={() => navigate('/admin/rankings?filter=topScore')}
             role="button"
             tabIndex={0}
-            onKeyDown={(e) => e.key === 'Enter' && navigate('/admin/students?highestScore=true')}
+            onKeyDown={(e) => e.key === 'Enter' && navigate('/admin/rankings?filter=topScore')}
           >
             <div className="flex items-center justify-between">
               <div>
