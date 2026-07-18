@@ -641,14 +641,16 @@ export const getDashboardStats = async (req, res) => {
       },
     });
 
-    // Count weekly test submissions (exclude Grand Test) and grand test submissions
-    const weeklyAssessmentsCount = await WeeklyAssessment.countDocuments({
-      week: { $ne: 'Grand Test' },
+    // Count submissions and submission windows for current week only
+    const currentWeekAssessmentsCount = await WeeklyAssessment.countDocuments({
+      week: currentWeek,
     });
 
-    // Compute number of distinct weeks configured (exclude Grand Test from "weeks")
-    const totalWeeks = await WeekSubmissionWindow.countDocuments({ week: { $ne: 'Grand Test' } });
+    // Get current week submission window info
+    const currentWeekWindow = await WeekSubmissionWindow.findOne({ week: currentWeek });
+    const currentWeekCount = currentWeekWindow ? 1 : 0;
 
+    // For Grand Test, count separately
     const grandAssessmentsCount = await WeeklyAssessment.countDocuments({ week: 'Grand Test' });
     const grandTestTypesCount = await WeekSubmissionWindow.countDocuments({ week: 'Grand Test' });
 
@@ -670,8 +672,8 @@ export const getDashboardStats = async (req, res) => {
         marksDistribution: scoreBuckets,
         weeklyAverageScores,
         weeklyTests: {
-          submissions: weeklyAssessmentsCount,
-          types: totalWeeks,
+          submissions: currentWeekAssessmentsCount,
+          types: currentWeekCount,
         },
         grandTests: {
           submissions: grandAssessmentsCount,
