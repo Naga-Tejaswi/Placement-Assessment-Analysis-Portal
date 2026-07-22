@@ -30,7 +30,8 @@ export const AdminMarks = () => {
   const fetchAvailableWeeks = async () => {
     try {
       const res = await api.get('/admin/submission-windows');
-      const availableWeeks = sortWeeks((res.data.windows || []).map((window) => window.week));
+      const windowList = res.data.submissionWindows || res.data.windows || [];
+      const availableWeeks = sortWeeks(windowList.map((window) => window.week));
       const nextWeeks = availableWeeks.length > 0 ? availableWeeks : ['Week 1'];
       setWeeks(nextWeeks);
       if (!nextWeeks.includes(week)) {

@@ -126,9 +126,9 @@ export const AdminDashboard = () => {
           >
             <div className="flex items-center justify-between">
               <div>
-                <p className="text-gray-600 text-sm">No. of weeks / Total Grand Test attempted</p>
+                <p className="text-gray-600 text-sm">Weeks Over / Total Grand Test attempted</p>
                 <p className="text-3xl font-bold text-cyan-600 mt-2">
-                  {`${stats?.weeklyTests?.types || 0} / ${stats?.grandTests?.submissions || 0}`}
+                  {`${stats?.weeksOver || 0} / ${stats?.grandTests?.submissions || 0}`}
                 </p>
               </div>
               <Clock className="w-10 h-10 text-cyan-600 opacity-20" />

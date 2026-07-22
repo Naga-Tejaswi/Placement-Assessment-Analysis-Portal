@@ -40,6 +40,11 @@ export const getSubmissionWindows = () => {
   return api.get('/student/submission-windows');
 };
 
+// Get all submission windows available to admin
+export const getAdminSubmissionWindows = () => {
+  return api.get('/admin/submission-windows');
+};
+
 // Get specific week assessment
 export const getWeekAssessment = (week) => {
   return api.get(`/student/week/${week}`);

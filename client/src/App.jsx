@@ -21,6 +21,7 @@ import { AdminAddStudent } from './pages/admin/AdminAddStudent';
 import { AdminMarks } from './pages/admin/AdminMarks';
 import { AdminRankings } from './pages/admin/AdminRankings';
 import { AdminSubmissionWindows } from './pages/admin/AdminSubmissionWindows';
+import { AdminStudentDetails } from './pages/admin/AdminStudentDetails';
 
 const App = () => {
   return (
@@ -96,6 +97,14 @@ const App = () => {
               element={
                 <ProtectedRoute userType="admin">
                   <AdminRankings />
+                </ProtectedRoute>
+              }
+            />
+            <Route
+              path="/admin/student/:id"
+              element={
+                <ProtectedRoute userType="admin">
+                  <AdminStudentDetails />
                 </ProtectedRoute>
               }
             />

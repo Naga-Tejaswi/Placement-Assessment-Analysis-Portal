@@ -42,8 +42,9 @@ export const AdminSubmissionWindows = () => {
     try {
       setLoading(true);
       const res = await api.get('/admin/submission-windows');
+      const windowList = res.data.submissionWindows || res.data.windows || [];
       const windowMap = {};
-      res.data.windows.forEach((window) => {
+      windowList.forEach((window) => {
         windowMap[window.week] = window;
       });
       setWindows(windowMap);

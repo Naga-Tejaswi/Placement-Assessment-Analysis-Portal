@@ -71,7 +71,8 @@ export const AdminStudents = () => {
   const fetchSubmissionWindows = async () => {
     try {
       const response = await api.get('/admin/submission-windows');
-      const availableWeeks = sortWeeks((response.data.windows || []).map((window) => window.week));
+      const windowList = response.data.submissionWindows || response.data.windows || [];
+      const availableWeeks = sortWeeks(windowList.map((window) => window.week));
       setWeeks(availableWeeks.length > 0 ? availableWeeks : ['Week 1', 'Week 2', 'Week 3', 'Grand Test']);
     } catch (error) {
       addToast(error.response?.data?.message || 'Failed to load available weeks', 'error');
@@ -591,74 +592,13 @@ student2@mictech.edu.in,Jane Smith,STU002,2,CSE,B,9876543211
                       <td className="px-6 py-4 text-center">
                         <div className="flex items-center justify-center gap-2">
                           <button
-                            onClick={async () => {
-                              try {
-                                setLoading(true);
-                                const res = await getStudent(student._id);
-                                const studentData = res.data.student;
-                                const assessments = res.data.assessments || [];
-
-                                // determine current week — prefer admin filter if set
-                                const weekNumber = getWeekNumber();
-                                const availableWeeks = weeks.length > 0 ? weeks : ['Week 1'];
-                                const computedWeek = availableWeeks[Math.min(Math.max(weekNumber - 1, 0), availableWeeks.length - 1)] || availableWeeks[0];
-                                const selectedWeek = filters.week && filters.week !== '' ? filters.week : computedWeek;
-
-                                const currentAssessment = assessments.find((a) => a.week === selectedWeek) || null;
-
-                                setViewStudentData({ student: studentData, assessment: currentAssessment, week: selectedWeek });
-                                if (currentAssessment) {
-                                  setEditForm({
-                                    aptitude: currentAssessment.aptitude ?? '',
-                                    verbal: currentAssessment.verbal ?? '',
-                                    coding: currentAssessment.coding ?? '',
-                                    total: currentAssessment.total ?? '',
-                                  });
-                                } else {
-                                  setEditForm({ aptitude: '', verbal: '', coding: '', total: '' });
-                                }
-                                setIsViewModalOpen(true);
-                              } catch (err) {
-                                addToast(err.response?.data?.message || 'Failed to load student details', 'error');
-                              } finally {
-                                setLoading(false);
-                              }
-                            }}
+                            onClick={() => navigate(`/admin/student/${student._id}`)}
                             className="text-blue-600 hover:text-blue-700 transition"
                           >
                             <Eye className="w-5 h-5" />
                           </button>
                           <button
-                            onClick={async () => {
-                              try {
-                                setLoading(true);
-                                const res = await getStudent(student._id);
-                                const studentData = res.data.student;
-                                const assessments = res.data.assessments || [];
-
-                                // determine week to edit (prefer filter week)
-                                const weekNumber = getWeekNumber();
-                                const availableWeeks = weeks.length > 0 ? weeks : ['Week 1'];
-                                const computedWeek = availableWeeks[Math.min(Math.max(weekNumber - 1, 0), availableWeeks.length - 1)] || availableWeeks[0];
-                                const selectedWeek = filters.week && filters.week !== '' ? filters.week : computedWeek;
-
-                                const currentAssessment = assessments.find((a) => a.week === selectedWeek) || null;
-
-                                setViewStudentData({ student: studentData, assessment: currentAssessment, week: selectedWeek });
-                                setIsViewModalOpen(true);
-                                setIsEditingAssessment(true);
-
-                                if (currentAssessment) {
-                                  setEditForm({ aptitude: currentAssessment.aptitude ?? '', verbal: currentAssessment.verbal ?? '', coding: currentAssessment.coding ?? '', total: currentAssessment.total ?? '' });
-                                } else {
-                                  setEditForm({ aptitude: '', verbal: '', coding: '', total: '' });
-                                }
-                              } catch (err) {
-                                addToast(err.response?.data?.message || 'Failed to load student details', 'error');
-                              } finally {
-                                setLoading(false);
-                              }
-                            }}
+                            onClick={() => navigate(`/admin/student/${student._id}`)}
                             className="text-gray-600 hover:text-blue-600 transition"
                           >
                             <Edit className="w-5 h-5" />

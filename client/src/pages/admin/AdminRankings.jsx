@@ -86,11 +86,12 @@ export const AdminRankings = () => {
   const fetchAvailableWeeks = async () => {
     try {
       const response = await api.get('/admin/submission-windows');
-      const availableWeeks = sortWeeks((response.data.windows || []).map((window) => window.week));
+      const windowList = response.data.submissionWindows || response.data.windows || [];
+      const availableWeeks = sortWeeks(windowList.map((window) => window.week));
       const nextWeeks = availableWeeks.length > 0 ? availableWeeks : [];
       setWeeks(nextWeeks);
 
-      const activeWindow = getActiveWindow(response.data.windows || []);
+      const activeWindow = getActiveWindow(windowList);
       const initialWeek = activeWindow?.week || nextWeeks[0] || '';
 
       if (!selectedWeek || !nextWeeks.includes(selectedWeek)) {

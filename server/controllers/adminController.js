@@ -488,6 +488,7 @@ export const getRankingsController = async (req, res) => {
     if (branch) filters.branch = branch;
     if (year) filters.year = parseInt(year);
     if (section) filters.section = section;
+    if (req.query.attempted) filters.attempted = req.query.attempted;
 
     const rankings = await getRankings(effectiveWeek, filters);
 
@@ -611,6 +612,11 @@ export const getDashboardStats = async (req, res) => {
 
     const currentWeekWindow = await WeekSubmissionWindow.findOne({ week: currentWeek });
     const currentWeekCount = currentWeekWindow ? 1 : 0;
+    const now = new Date();
+    const weeksOverCount = await WeekSubmissionWindow.countDocuments({
+      closeDate: { $lte: now },
+    });
+    const grandTestSubmissions = await WeeklyAssessment.countDocuments({ week: 'Grand Test' });
 
     const recentActivities = await AdminActivityLog.find()
       .sort({ timestamp: -1 })
@@ -632,6 +638,10 @@ export const getDashboardStats = async (req, res) => {
         weeklyTests: {
           submissions: currentWeekAssessmentsCount,
           types: currentWeekCount,
+        },
+        weeksOver: weeksOverCount,
+        grandTests: {
+          submissions: grandTestSubmissions,
         },
         averageTop50AllWeeks,
         topStudents,
@@ -712,6 +722,7 @@ export const getSubmissionWindowsController = async (req, res) => {
     res.status(200).json({
       success: true,
       windows,
+      submissionWindows: windows,
     });
   } catch (error) {
     res.status(500).json({

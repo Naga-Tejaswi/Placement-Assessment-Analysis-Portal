@@ -72,14 +72,46 @@ app.use('/api/auth', authRoutes);
 app.use('/api/student', studentRoutes);
 app.use('/api/admin', adminRoutes);
 
+// Serve frontend build in production or when available
+const clientBuildPath = path.join(__dirname, '..', 'client', 'dist');
+const clientAssetsPath = path.join(clientBuildPath, 'assets');
+
 // Health check endpoint
 app.get('/api/health', (req, res) => {
   res.json({ status: 'Server is running', timestamp: new Date() });
 });
 
-// Serve frontend build in production or when available
-const clientBuildPath = path.join(__dirname, '..', 'client', 'dist');
-const clientAssetsPath = path.join(clientBuildPath, 'assets');
+const getClientBuildInfo = () => {
+  const indexPath = path.join(clientBuildPath, 'index.html');
+  if (!fs.existsSync(indexPath)) {
+    return null;
+  }
+
+  const html = fs.readFileSync(indexPath, 'utf8');
+  const jsMatch = html.match(/src="\/assets\/(index-[^"\s]+\.js)"/);
+  const cssMatch = html.match(/href="\/assets\/(index-[^"\s]+\.css)"/);
+
+  return {
+    indexFile: 'index.html',
+    jsFile: jsMatch?.[1] || null,
+    cssFile: cssMatch?.[1] || null,
+    indexModifiedAt: fs.statSync(indexPath).mtime.toISOString(),
+    buildPath: clientBuildPath,
+  };
+};
+
+app.get('/api/version', (req, res) => {
+  const info = getClientBuildInfo();
+  if (!info) {
+    return res.status(404).json({ success: false, message: 'Client build not found' });
+  }
+
+  res.json({
+    success: true,
+    serverTime: new Date().toISOString(),
+    clientBuild: info,
+  });
+});
 
 const findLatestAsset = (extension) => {
   try {

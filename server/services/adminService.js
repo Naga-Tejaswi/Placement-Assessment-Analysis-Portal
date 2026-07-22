@@ -218,11 +218,12 @@ export const submitAssessment = async (assessmentData, adminId) => {
       week: assessmentData.week,
     });
 
+    let isNewAssessment = false;
     if (assessment) {
       // Update existing
-      assessment.aptitude = assessmentData.aptitude || assessment.aptitude;
-      assessment.verbal = assessmentData.verbal || assessment.verbal;
-      assessment.coding = assessmentData.coding || assessment.coding;
+      assessment.aptitude = assessmentData.aptitude !== undefined && assessmentData.aptitude !== null ? assessmentData.aptitude : assessment.aptitude;
+      assessment.verbal = assessmentData.verbal !== undefined && assessmentData.verbal !== null ? assessmentData.verbal : assessment.verbal;
+      assessment.coding = assessmentData.coding !== undefined && assessmentData.coding !== null ? assessmentData.coding : assessment.coding;
       // Use manual total if provided, otherwise compute average
       if (assessmentData.total !== undefined && assessmentData.total !== null) {
         assessment.total = Number(assessmentData.total);
@@ -234,6 +235,7 @@ export const submitAssessment = async (assessmentData, adminId) => {
       assessment.submittedBy = adminId;
       assessment.submittedDate = new Date();
     } else {
+      isNewAssessment = true;
       // Create new
       const computedTotal =
         assessmentData.total !== undefined && assessmentData.total !== null
@@ -257,6 +259,8 @@ export const submitAssessment = async (assessmentData, adminId) => {
 
     // Update ranks for the week
     await updateRanksForWeek(assessmentData.week);
+
+    assessment = await WeeklyAssessment.findById(assessment._id);
 
     // Send email notification
     await sendNotificationEmail(
@@ -290,35 +294,60 @@ export const submitAssessment = async (assessmentData, adminId) => {
 // Get rankings
 export const getRankings = async (week, filters = {}) => {
   try {
-    const query = { week };
+    const { branch, year, section, attempted } = filters;
 
-    const assessments = await WeeklyAssessment.find(query)
+    // Build a student filter for branch/year/section when needed
+    const studentFilter = {};
+    if (branch) studentFilter.branch = branch;
+    if (year) studentFilter.year = year;
+    if (section) studentFilter.section = section;
+
+    if (attempted === 'unattempted') {
+      const attemptedStudentIds = await WeeklyAssessment.distinct('studentId', { week });
+      const unattemptedStudents = await Student.find({
+        ...studentFilter,
+        _id: { $nin: attemptedStudentIds },
+      }).sort({ rollNumber: 1 });
+
+      return unattemptedStudents.map((student, index) => ({
+        rank: index + 1,
+        studentId: student._id,
+        name: student.name,
+        email: student.email,
+        rollNumber: student.rollNumber,
+        branch: student.branch,
+        year: student.year,
+        section: student.section,
+        total: 0,
+        aptitude: 0,
+        verbal: 0,
+        coding: 0,
+        remarks: 'Unattempted',
+      }));
+    }
+
+    const assessments = await WeeklyAssessment.find({ week })
       .populate('studentId')
       .sort({ total: -1 });
 
-    if (assessments.length === 0) {
-      return [];
-    }
-
     let filteredAssessments = assessments;
+    if (branch) {
+      filteredAssessments = filteredAssessments.filter(
+        (a) => a.studentId.branch === branch
+      );
+    }
+    if (year) {
+      filteredAssessments = filteredAssessments.filter(
+        (a) => a.studentId.year === year
+      );
+    }
+    if (section) {
+      filteredAssessments = filteredAssessments.filter(
+        (a) => a.studentId.section === section
+      );
+    }
 
-    if (filters.branch) {
-      filteredAssessments = filteredAssessments.filter(
-        (a) => a.studentId.branch === filters.branch
-      );
-    }
-    if (filters.year) {
-      filteredAssessments = filteredAssessments.filter(
-        (a) => a.studentId.year === filters.year
-      );
-    }
-    if (filters.section) {
-      filteredAssessments = filteredAssessments.filter(
-        (a) => a.studentId.section === filters.section
-      );
-    }
-
-    return filteredAssessments.map((assessment, index) => ({
+    const attemptedRankings = filteredAssessments.map((assessment, index) => ({
       rank: index + 1,
       studentId: assessment.studentId._id,
       name: assessment.studentId.name,
@@ -333,6 +362,34 @@ export const getRankings = async (week, filters = {}) => {
       coding: assessment.coding,
       remarks: assessment.remarks,
     }));
+
+    if (!attempted) {
+      const attemptedStudentIds = filteredAssessments.map((assessment) => assessment.studentId._id);
+      const unattemptedStudents = await Student.find({
+        ...studentFilter,
+        _id: { $nin: attemptedStudentIds },
+      }).sort({ rollNumber: 1 });
+
+      const unattemptedRankings = unattemptedStudents.map((student, index) => ({
+        rank: attemptedRankings.length + index + 1,
+        studentId: student._id,
+        name: student.name,
+        email: student.email,
+        rollNumber: student.rollNumber,
+        branch: student.branch,
+        year: student.year,
+        section: student.section,
+        total: 0,
+        aptitude: 0,
+        verbal: 0,
+        coding: 0,
+        remarks: 'Unattempted',
+      }));
+
+      return [...attemptedRankings, ...unattemptedRankings];
+    }
+
+    return attemptedRankings;
   } catch (error) {
     console.error('Error getting rankings:', error);
     throw error;
