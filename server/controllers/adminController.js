@@ -13,6 +13,7 @@ import WeeklyAssessment from '../models/WeeklyAssessment.js';
 import AdminActivityLog from '../models/AdminActivityLog.js';
 import WeekSubmissionWindow from '../models/WeekSubmissionWindow.js';
 import { updateRanksForWeek } from '../services/rankingService.js';
+import { resolveDashboardWeek } from '../utils/submissionWindowWeek.js';
 import XLSX from 'xlsx';
 
 // Add student
@@ -451,18 +452,20 @@ export const deleteAssessmentController = async (req, res) => {
   }
 };
 
-const findActiveSubmissionWindow = async () => {
-  const now = new Date();
-  let activeWindow = await WeekSubmissionWindow.findOne({ isOpen: true });
+const findDashboardSubmissionWindow = async () => {
+  const windows = await WeekSubmissionWindow.find().sort({ openDate: 1, createdAt: 1 });
 
-  if (!activeWindow) {
-    activeWindow = await WeekSubmissionWindow.findOne({
-      openDate: { $lte: now },
-      closeDate: { $gte: now },
-    });
+  if (windows.length === 0) {
+    return null;
   }
 
-  return activeWindow;
+  const dashboardWeek = resolveDashboardWeek(windows);
+
+  if (!dashboardWeek) {
+    return null;
+  }
+
+  return windows.find((window) => window.week === dashboardWeek) || null;
 };
 
 // Get rankings
@@ -472,8 +475,8 @@ export const getRankingsController = async (req, res) => {
 
     let effectiveWeek = week;
     if (!effectiveWeek) {
-      const activeWindow = await findActiveSubmissionWindow();
-      effectiveWeek = activeWindow?.week;
+      const dashboardWindow = await findDashboardSubmissionWindow();
+      effectiveWeek = dashboardWindow?.week;
     }
 
     if (!effectiveWeek) {
@@ -507,17 +510,17 @@ export const getRankingsController = async (req, res) => {
 // Get dashboard stats
 export const getDashboardStats = async (req, res) => {
   try {
-    const activeWindow = await findActiveSubmissionWindow();
+    const dashboardWindow = await findDashboardSubmissionWindow();
 
-    if (!activeWindow) {
+    if (!dashboardWindow) {
       return res.status(200).json({
         success: true,
         stats: null,
-        message: 'No active submission window found',
+        message: 'No submission window found',
       });
     }
 
-    const currentWeek = activeWindow.week;
+    const currentWeek = dashboardWindow.week;
     const totalStudents = await Student.countDocuments();
     const todayAssessments = await WeeklyAssessment.countDocuments({
       week: currentWeek,
@@ -626,7 +629,7 @@ export const getDashboardStats = async (req, res) => {
     res.status(200).json({
       success: true,
       stats: {
-        activeWindowId: activeWindow._id,
+        activeWindowId: dashboardWindow._id,
         currentWeek,
         totalStudents,
         attemptedStudents,
