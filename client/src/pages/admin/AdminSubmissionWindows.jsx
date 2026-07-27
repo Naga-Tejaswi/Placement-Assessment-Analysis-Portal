@@ -16,6 +16,7 @@ export const AdminSubmissionWindows = () => {
     openDate: '',
     closeDate: '',
     allowAptitude: true,
+    allowReasoning: true,
     allowVerbal: true,
     allowCoding: true,
     allowTotal: true,
@@ -27,6 +28,7 @@ export const AdminSubmissionWindows = () => {
     openDate: '',
     closeDate: '',
     allowAptitude: true,
+    allowReasoning: true,
     allowVerbal: true,
     allowCoding: true,
     allowTotal: true,
@@ -62,6 +64,7 @@ export const AdminSubmissionWindows = () => {
       openDate: '',
       closeDate: '',
       allowAptitude: true,
+      allowReasoning: true,
       allowVerbal: true,
       allowCoding: true,
       allowTotal: true,
@@ -82,6 +85,7 @@ export const AdminSubmissionWindows = () => {
         openDate: newWindowData.openDate ? new Date(newWindowData.openDate).toISOString() : null,
         closeDate: newWindowData.closeDate ? new Date(newWindowData.closeDate).toISOString() : null,
         allowAptitude: newWindowData.allowAptitude,
+        allowReasoning: newWindowData.allowReasoning,
         allowVerbal: newWindowData.allowVerbal,
         allowCoding: newWindowData.allowCoding,
         allowTotal: newWindowData.allowTotal,
@@ -129,6 +133,7 @@ export const AdminSubmissionWindows = () => {
       openDate: window?.openDate ? new Date(window.openDate).toISOString().slice(0, 16) : '',
       closeDate: window?.closeDate ? new Date(window.closeDate).toISOString().slice(0, 16) : '',
       allowAptitude: window?.allowAptitude !== false,
+      allowReasoning: window?.allowReasoning !== false,
       allowVerbal: window?.allowVerbal !== false,
       allowCoding: window?.allowCoding !== false,
       allowTotal: window?.allowTotal !== false,
@@ -145,6 +150,7 @@ export const AdminSubmissionWindows = () => {
         openDate: formData.openDate ? new Date(formData.openDate).toISOString() : null,
         closeDate: formData.closeDate ? new Date(formData.closeDate).toISOString() : null,
         allowAptitude: formData.allowAptitude,
+        allowReasoning: formData.allowReasoning,
         allowVerbal: formData.allowVerbal,
         allowCoding: formData.allowCoding,
         allowTotal: formData.allowTotal,
@@ -241,7 +247,7 @@ export const AdminSubmissionWindows = () => {
                         />
                       </div>
 
-                      <div className="grid grid-cols-2 gap-4 mt-2 sm:grid-cols-4">
+                      <div className="grid grid-cols-2 gap-4 mt-2 sm:grid-cols-5">
                         <label className="flex items-center gap-2 text-sm text-gray-700">
                           <input
                             type="checkbox"
@@ -250,6 +256,15 @@ export const AdminSubmissionWindows = () => {
                             className="w-4 h-4"
                           />
                           Aptitude
+                        </label>
+                        <label className="flex items-center gap-2 text-sm text-gray-700">
+                          <input
+                            type="checkbox"
+                            checked={formData.allowReasoning}
+                            onChange={(e) => setFormData({ ...formData, allowReasoning: e.target.checked })}
+                            className="w-4 h-4"
+                          />
+                          Reasoning
                         </label>
                         <label className="flex items-center gap-2 text-sm text-gray-700">
                           <input
