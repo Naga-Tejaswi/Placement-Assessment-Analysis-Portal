@@ -179,28 +179,6 @@ export const LoginPage = () => {
                   </p>
                 </div>
 
-                <div className="bg-green-50 border-l-4 border-green-600 p-4 rounded">
-                  <p className="text-sm text-gray-700 mb-2">
-                    <strong>Test Admin Access:</strong>
-                  </p>
-                  <div className="text-sm text-gray-600 space-y-1">
-                    <p>📧 Email: <code className="bg-white px-2 py-1 rounded">pnagatejaswii@gmail.com</code></p>
-                    <p>🔑 Login: Use email above and OTP</p>
-                    <p>✨ No password required!</p>
-                  </div>
-                </div>
-
-                      <div className="bg-blue-50 border-l-4 border-blue-600 p-4 rounded">
-                        <p className="text-sm text-gray-700 mb-2">
-                          <strong>Test Student Access:</strong>
-                        </p>
-                        <div className="text-sm text-gray-600 space-y-1">
-                          <p>📧 Email: <code className="bg-white px-2 py-1 rounded">student1@mictech.edu.in</code></p>
-                          <p>🔑 Login: Select Student then request OTP</p>
-                          <p>✨ No password required!</p>
-                        </div>
-                      </div>
-
                 <div className="bg-amber-50 border-l-4 border-amber-600 p-4 rounded">
                   <p className="text-sm text-gray-700 mb-2">
                     <strong>Need to Register?</strong>

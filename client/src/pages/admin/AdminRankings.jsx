@@ -25,6 +25,7 @@ export const AdminRankings = () => {
   const [rankings, setRankings] = useState([]);
   const [loading, setLoading] = useState(true);
   const [selectedWeek, setSelectedWeek] = useState('');
+  const [currentWeek, setCurrentWeek] = useState('');
   const [selectedYear, setSelectedYear] = useState('');
   const [selectedBranch, setSelectedBranch] = useState('');
   const [selectedSection, setSelectedSection] = useState('');
@@ -36,6 +37,7 @@ export const AdminRankings = () => {
   });
   const [selectedTop, setSelectedTop] = useState('');
   const [weeks, setWeeks] = useState(['Week 1']);
+  const isUnattempted = selectedAttempted === 'unattempted';
   const { addToast } = useToast();
 
   const topOptions = [
@@ -58,17 +60,23 @@ export const AdminRankings = () => {
     const filterParam = searchParams.get('filter');
     if (filterParam === 'attempted') {
       setSelectedAttempted('attempted');
+      setSelectedTop('');
     } else if (filterParam === 'unattempted') {
       setSelectedAttempted('unattempted');
+      setSelectedTop('');
     } else if (filterParam === 'topScore') {
+      setSelectedAttempted('attempted');
       setSelectedTop('1');
+    } else {
+      setSelectedAttempted('');
+      setSelectedTop('');
     }
-    fetchAvailableWeeks();
+    fetchAvailableWeeks(filterParam);
   }, [searchParams]);
 
   useEffect(() => {
     fetchRankings();
-  }, [selectedWeek, selectedYear, selectedBranch, selectedSection, selectedAttempted]);
+  }, [selectedWeek, selectedYear, selectedBranch, selectedSection, selectedAttempted, selectedTop]);
 
   const getActiveWindow = (windows) => {
     const now = new Date();
@@ -83,7 +91,7 @@ export const AdminRankings = () => {
     });
   };
 
-  const fetchAvailableWeeks = async () => {
+  const fetchAvailableWeeks = async (filterParam = '') => {
     try {
       const response = await api.get('/admin/submission-windows');
       const windowList = response.data.submissionWindows || response.data.windows || [];
@@ -94,7 +102,9 @@ export const AdminRankings = () => {
       const activeWindow = getActiveWindow(windowList);
       const initialWeek = activeWindow?.week || nextWeeks[0] || '';
 
-      if (!selectedWeek || !nextWeeks.includes(selectedWeek)) {
+      if (filterParam === 'topScore') {
+        setSelectedWeek(initialWeek);
+      } else if (!selectedWeek || !nextWeeks.includes(selectedWeek)) {
         setSelectedWeek(initialWeek);
       }
     } catch (error) {
@@ -111,6 +121,7 @@ export const AdminRankings = () => {
         branch: selectedBranch || undefined,
         section: selectedSection || undefined,
         attempted: selectedAttempted || undefined,
+        top: selectedTop || undefined,
       });
       const rankedStudents = response.data.rankings || [];
       setRankings(rankedStudents);
@@ -393,31 +404,36 @@ export const AdminRankings = () => {
                   <thead className="bg-gradient-to-r from-blue-50 to-indigo-50">
                     <tr>
                       <th className="px-6 py-4 text-left text-sm font-bold text-gray-900">
-                        <Trophy className="w-5 h-5 text-yellow-500 inline mr-2" />
-                        Rank
-                      </th>
-                      <th className="px-6 py-4 text-left text-sm font-bold text-gray-900">
                         Student Name
                       </th>
+                      {isUnattempted ? null : (
+                        <th className="px-6 py-4 text-left text-sm font-bold text-gray-900">
+                          Rank
+                        </th>
+                      )}
                       <th className="px-6 py-4 text-left text-sm font-bold text-gray-900">
                         Roll Number
                       </th>
                       <th className="px-6 py-4 text-left text-sm font-bold text-gray-900">
                         Branch
                       </th>
-                      <th className="px-6 py-4 text-center text-sm font-bold text-gray-900">
-                        Aptitude
-                      </th>
-                      <th className="px-6 py-4 text-center text-sm font-bold text-gray-900">
-                        Verbal
-                      </th>
-                      <th className="px-6 py-4 text-center text-sm font-bold text-gray-900">
-                        Programming
-                      </th>
-                      <th className="px-6 py-4 text-center text-sm font-bold text-gray-900">
-                        <Target className="w-5 h-5 inline mr-2" />
-                        Assessment Score
-                      </th>
+                      {isUnattempted ? null : (
+                        <>
+                          <th className="px-6 py-4 text-center text-sm font-bold text-gray-900">
+                            Aptitude
+                          </th>
+                          <th className="px-6 py-4 text-center text-sm font-bold text-gray-900">
+                            Verbal
+                          </th>
+                          <th className="px-6 py-4 text-center text-sm font-bold text-gray-900">
+                            Programming
+                          </th>
+                          <th className="px-6 py-4 text-center text-sm font-bold text-gray-900">
+                            <Target className="w-5 h-5 inline mr-2" />
+                            Assessment Score
+                          </th>
+                        </>
+                      )}
                       <th className="px-6 py-4 text-left text-sm font-bold text-gray-900">
                         Status
                       </th>
@@ -428,40 +444,46 @@ export const AdminRankings = () => {
                       <tr
                         key={index}
                         className={`border-t transition ${
-                          index < 3
+                          index < 3 && !isUnattempted
                             ? 'bg-yellow-50 hover:bg-yellow-100'
                             : 'hover:bg-gray-50'
                         }`}
                       >
-                        <td className="px-6 py-4 text-sm font-bold text-gray-900">
-                          <span className="text-lg">
-                            {getMedalEmoji(student.rank)}
-                          </span>
-                          <span className="ml-2">#{student.rank}</span>
-                        </td>
                         <td className="px-6 py-4 text-sm font-medium text-gray-900">
                           {student.name}
                         </td>
+                        {isUnattempted ? null : (
+                          <td className="px-6 py-4 text-sm font-bold text-gray-900">
+                            <span className="text-lg">
+                              {getMedalEmoji(student.rank)}
+                            </span>
+                            <span className="ml-2">#{student.rank}</span>
+                          </td>
+                        )}
                         <td className="px-6 py-4 text-sm text-gray-700">
                           {student.rollNumber}
                         </td>
                         <td className="px-6 py-4 text-sm text-gray-700">
                           <Badge variant="blue">{student.branch}</Badge>
                         </td>
-                        <td className="px-6 py-4 text-center text-sm font-medium text-gray-900">
-                          {student.aptitude}
-                        </td>
-                        <td className="px-6 py-4 text-center text-sm font-medium text-gray-900">
-                          {student.verbal}
-                        </td>
-                        <td className="px-6 py-4 text-center text-sm font-medium text-gray-900">
-                          {student.coding}
-                        </td>
-                        <td className="px-6 py-4 text-center text-sm font-bold text-gray-900">
-                          <span className="inline-block px-3 py-1 bg-blue-100 text-blue-800 rounded-full">
-                            {Math.round(student.total)}
-                          </span>
-                        </td>
+                        {isUnattempted ? null : (
+                          <>
+                            <td className="px-6 py-4 text-center text-sm font-medium text-gray-900">
+                              {student.aptitude}
+                            </td>
+                            <td className="px-6 py-4 text-center text-sm font-medium text-gray-900">
+                              {student.verbal}
+                            </td>
+                            <td className="px-6 py-4 text-center text-sm font-medium text-gray-900">
+                              {student.coding}
+                            </td>
+                            <td className="px-6 py-4 text-center text-sm font-bold text-gray-900">
+                              <span className="inline-block px-3 py-1 bg-blue-100 text-blue-800 rounded-full">
+                                {Math.round(student.total)}
+                              </span>
+                            </td>
+                          </>
+                        )}
                         <td className="px-6 py-4 text-sm flex items-center gap-3">
                           <Badge
                             variant={
