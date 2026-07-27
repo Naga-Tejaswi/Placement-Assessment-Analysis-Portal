@@ -17,6 +17,11 @@ const weeklyAssessmentSchema = new mongoose.Schema(
       min: 0,
       max: 100,
     },
+    reasoning: {
+      type: Number,
+      min: 0,
+      max: 100,
+    },
     verbal: {
       type: Number,
       min: 0,
@@ -65,7 +70,7 @@ weeklyAssessmentSchema.index({ studentId: 1, week: 1 }, { unique: true });
 
 // Middleware to calculate total before saving
 weeklyAssessmentSchema.pre('save', function (next) {
-  const providedMarks = [this.aptitude, this.verbal, this.coding].filter(
+  const providedMarks = [this.aptitude, this.reasoning, this.verbal, this.coding].filter(
     (mark) => typeof mark === 'number' && !Number.isNaN(mark)
   );
 

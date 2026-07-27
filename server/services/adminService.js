@@ -222,13 +222,15 @@ export const submitAssessment = async (assessmentData, adminId) => {
     if (assessment) {
       // Update existing
       assessment.aptitude = assessmentData.aptitude !== undefined && assessmentData.aptitude !== null ? assessmentData.aptitude : assessment.aptitude;
+      assessment.reasoning = assessmentData.reasoning !== undefined && assessmentData.reasoning !== null ? assessmentData.reasoning : assessment.reasoning;
       assessment.verbal = assessmentData.verbal !== undefined && assessmentData.verbal !== null ? assessmentData.verbal : assessment.verbal;
       assessment.coding = assessmentData.coding !== undefined && assessmentData.coding !== null ? assessmentData.coding : assessment.coding;
       // Use manual total if provided, otherwise compute average
       if (assessmentData.total !== undefined && assessmentData.total !== null) {
         assessment.total = Number(assessmentData.total);
       } else {
-        assessment.total = (assessment.aptitude + assessment.verbal + assessment.coding) / 3;
+        const marks = [assessment.aptitude, assessment.reasoning, assessment.verbal, assessment.coding].filter(m => m !== undefined && m !== null);
+        assessment.total = marks.length > 0 ? marks.reduce((a, b) => a + b) / marks.length : 0;
       }
       assessment.percentage = assessment.total;
       assessment.remarks = getRemarks(assessment.total);
@@ -237,15 +239,17 @@ export const submitAssessment = async (assessmentData, adminId) => {
     } else {
       isNewAssessment = true;
       // Create new
+      const marks = [assessmentData.aptitude, assessmentData.reasoning, assessmentData.verbal, assessmentData.coding].filter(m => m !== undefined && m !== null);
       const computedTotal =
         assessmentData.total !== undefined && assessmentData.total !== null
           ? Number(assessmentData.total)
-          : (assessmentData.aptitude + assessmentData.verbal + assessmentData.coding) / 3;
+          : marks.length > 0 ? marks.reduce((a, b) => a + b) / marks.length : 0;
 
       assessment = new WeeklyAssessment({
         studentId: assessmentData.studentId,
         week: assessmentData.week,
         aptitude: assessmentData.aptitude,
+        reasoning: assessmentData.reasoning,
         verbal: assessmentData.verbal,
         coding: assessmentData.coding,
         total: computedTotal,

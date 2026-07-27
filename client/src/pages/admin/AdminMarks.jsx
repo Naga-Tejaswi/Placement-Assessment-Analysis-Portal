@@ -14,6 +14,7 @@ export const AdminMarks = () => {
   const [studentId, setStudentId] = useState('');
   const [week, setWeek] = useState('Week 1');
   const [aptitude, setAptitude] = useState('');
+  const [reasoning, setReasoning] = useState('');
   const [verbal, setVerbal] = useState('');
   const [coding, setCoding] = useState('');
   const [loading, setLoading] = useState(false);
@@ -48,12 +49,12 @@ export const AdminMarks = () => {
   const handleSubmit = async (e) => {
     e.preventDefault();
     
-    if (!studentId || !week || !aptitude || !verbal || !coding) {
+    if (!studentId || !week || !aptitude || !reasoning || !verbal || !coding) {
       addToast('All fields are required', 'error');
       return;
     }
 
-    if (aptitude < 0 || aptitude > 100 || verbal < 0 || verbal > 100 || coding < 0 || coding > 100) {
+    if (aptitude < 0 || aptitude > 100 || reasoning < 0 || reasoning > 100 || verbal < 0 || verbal > 100 || coding < 0 || coding > 100) {
       addToast('Marks should be between 0 and 100', 'error');
       return;
     }
@@ -65,6 +66,7 @@ export const AdminMarks = () => {
         studentId,
         week,
         aptitude: parseInt(aptitude),
+        reasoning: parseInt(reasoning),
         verbal: parseInt(verbal),
         coding: parseInt(coding),
       });
@@ -72,6 +74,7 @@ export const AdminMarks = () => {
       addToast('Assessment submitted successfully', 'success');
       setStudentId('');
       setAptitude('');
+      setReasoning('');
       setVerbal('');
       setCoding('');
     } catch (error) {
@@ -133,13 +136,23 @@ export const AdminMarks = () => {
               />
             </div>
 
-            <div className="grid grid-cols-1 md:grid-cols-3 gap-6">
+            <div className="grid grid-cols-1 md:grid-cols-4 gap-6">
               <Input
                 type="number"
-                label="Aptitude & Reasoning (0-100)"
+                label="Aptitude (0-100)"
                 placeholder="Enter marks"
                 value={aptitude}
                 onChange={(e) => setAptitude(e.target.value)}
+                min="0"
+                max="100"
+              />
+
+              <Input
+                type="number"
+                label="Reasoning (0-100)"
+                placeholder="Enter marks"
+                value={reasoning}
+                onChange={(e) => setReasoning(e.target.value)}
                 min="0"
                 max="100"
               />
@@ -220,6 +233,9 @@ export const AdminMarks = () => {
                       Aptitude
                     </th>
                     <th className="px-6 py-3 text-center text-sm font-semibold text-gray-700">
+                      Reasoning
+                    </th>
+                    <th className="px-6 py-3 text-center text-sm font-semibold text-gray-700">
                       Verbal
                     </th>
                     <th className="px-6 py-3 text-center text-sm font-semibold text-gray-700">
@@ -250,6 +266,9 @@ export const AdminMarks = () => {
                       </td>
                       <td className="px-6 py-4 text-center text-sm text-gray-700">
                         {student.aptitude}
+                      </td>
+                      <td className="px-6 py-4 text-center text-sm text-gray-700">
+                        {student.reasoning}
                       </td>
                       <td className="px-6 py-4 text-center text-sm text-gray-700">
                         {student.verbal}

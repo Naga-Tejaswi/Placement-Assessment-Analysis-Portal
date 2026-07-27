@@ -18,7 +18,7 @@ export const AdminStudentDetails = () => {
   const [submissionWindows, setSubmissionWindows] = useState([]);
   const [loading, setLoading] = useState(true);
   const [editingWeek, setEditingWeek] = useState(null);
-  const [formState, setFormState] = useState({ aptitude: '', verbal: '', coding: '', total: '' });
+  const [formState, setFormState] = useState({ aptitude: '', reasoning: '', verbal: '', coding: '', total: '' });
   const [saving, setSaving] = useState(false);
 
   useEffect(() => {
@@ -57,6 +57,7 @@ export const AdminStudentDetails = () => {
     setEditingWeek(week);
     setFormState({
       aptitude: assessment.aptitude ?? '',
+      reasoning: assessment.reasoning ?? '',
       verbal: assessment.verbal ?? '',
       coding: assessment.coding ?? '',
       total: assessment.total ?? '',
@@ -65,28 +66,30 @@ export const AdminStudentDetails = () => {
 
   const handleCancel = () => {
     setEditingWeek(null);
-    setFormState({ aptitude: '', verbal: '', coding: '', total: '' });
+    setFormState({ aptitude: '', reasoning: '', verbal: '', coding: '', total: '' });
   };
 
-  const computeTotal = (aptitudeValue, verbalValue, codingValue) => {
+  const computeTotal = (aptitudeValue, reasoningValue, verbalValue, codingValue) => {
     const aptitude = Number(aptitudeValue);
+    const reasoning = Number(reasoningValue);
     const verbal = Number(verbalValue);
     const coding = Number(codingValue);
 
-    if ([aptitude, verbal, coding].some((value) => Number.isNaN(value))) {
+    if ([aptitude, reasoning, verbal, coding].some((value) => Number.isNaN(value))) {
       return '';
     }
 
-    return Math.round((aptitude + verbal + coding) / 3);
+    return Math.round((aptitude + reasoning + verbal + coding) / 4);
   };
 
   const handleSave = async () => {
     const aptitude = Number(formState.aptitude);
+    const reasoning = Number(formState.reasoning);
     const verbal = Number(formState.verbal);
     const coding = Number(formState.coding);
-    let total = formState.total === '' ? computeTotal(aptitude, verbal, coding) : Number(formState.total);
+    let total = formState.total === '' ? computeTotal(aptitude, reasoning, verbal, coding) : Number(formState.total);
 
-    if ([aptitude, verbal, coding].some((value) => Number.isNaN(value) || value < 0 || value > 100)) {
+    if ([aptitude, reasoning, verbal, coding].some((value) => Number.isNaN(value) || value < 0 || value > 100)) {
       addToast('Scores must be numbers between 0 and 100.', 'error');
       return;
     }
@@ -102,6 +105,7 @@ export const AdminStudentDetails = () => {
         studentId: id,
         week: editingWeek,
         aptitude,
+        reasoning,
         verbal,
         coding,
         total,
@@ -110,6 +114,7 @@ export const AdminStudentDetails = () => {
       const updatedAssessment = {
         week: response.data.assessment.week,
         aptitude: response.data.assessment.aptitude,
+        reasoning: response.data.assessment.reasoning,
         verbal: response.data.assessment.verbal,
         coding: response.data.assessment.coding,
         total: response.data.assessment.total,
@@ -214,6 +219,7 @@ export const AdminStudentDetails = () => {
                 <tr>
                   <th className="px-4 py-3 text-left text-sm font-semibold text-gray-700">Week</th>
                   <th className="px-4 py-3 text-left text-sm font-semibold text-gray-700">Aptitude</th>
+                  <th className="px-4 py-3 text-left text-sm font-semibold text-gray-700">Reasoning</th>
                   <th className="px-4 py-3 text-left text-sm font-semibold text-gray-700">Verbal</th>
                   <th className="px-4 py-3 text-left text-sm font-semibold text-gray-700">Programming</th>
                   <th className="px-4 py-3 text-left text-sm font-semibold text-gray-700">Total</th>
@@ -244,6 +250,7 @@ export const AdminStudentDetails = () => {
                       <tr key={week} className="border-t last:border-b hover:bg-gray-50 transition">
                         <td className="px-4 py-3 text-sm text-gray-800">{week}</td>
                         <td className="px-4 py-3 text-sm text-gray-700">{assessment?.aptitude ?? '-'}</td>
+                        <td className="px-4 py-3 text-sm text-gray-700">{assessment?.reasoning ?? '-'}</td>
                         <td className="px-4 py-3 text-sm text-gray-700">{assessment?.verbal ?? '-'}</td>
                         <td className="px-4 py-3 text-sm text-gray-700">{assessment?.coding !== undefined ? formatScore(assessment.coding) : '-'}</td>
                         <td className="px-4 py-3 text-sm text-gray-700">{assessment?.total !== undefined ? formatScore(assessment.total) : '-'}</td>
@@ -279,10 +286,12 @@ export const AdminStudentDetails = () => {
                 </button>
               </div>
 
-              <div className="grid grid-cols-1 md:grid-cols-4 gap-4">
-                {['aptitude', 'verbal', 'coding', 'total'].map((field) => (
+              <div className="grid grid-cols-1 md:grid-cols-5 gap-4">
+                {['aptitude', 'reasoning', 'verbal', 'coding', 'total'].map((field) => (
                   <div key={field} className="space-y-2">
-                    <label className="block text-sm font-medium text-gray-700 capitalize">{field}</label>
+                    <label className="block text-sm font-medium text-gray-700 capitalize">
+                      {field === 'coding' ? 'Programming' : field === 'total' ? 'Assessment Score' : field}
+                    </label>
                     <input
                       type="number"
                       min="0"
