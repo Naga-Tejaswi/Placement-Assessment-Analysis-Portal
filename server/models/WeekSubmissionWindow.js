@@ -21,15 +21,15 @@ const weekSubmissionWindowSchema = new mongoose.Schema(
       type: Boolean,
       default: true,
     },
-    allowReasoning: {
-      type: Boolean,
-      default: true,
-    },
     allowVerbal: {
       type: Boolean,
       default: true,
     },
     allowCoding: {
+      type: Boolean,
+      default: true,
+    },
+    allowReasoning: {
       type: Boolean,
       default: true,
     },

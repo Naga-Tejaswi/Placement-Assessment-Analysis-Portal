@@ -229,8 +229,10 @@ export const submitAssessment = async (assessmentData, adminId) => {
       if (assessmentData.total !== undefined && assessmentData.total !== null) {
         assessment.total = Number(assessmentData.total);
       } else {
-        const marks = [assessment.aptitude, assessment.reasoning, assessment.verbal, assessment.coding].filter(m => m !== undefined && m !== null);
-        assessment.total = marks.length > 0 ? marks.reduce((a, b) => a + b) / marks.length : 0;
+        const scores = [assessment.aptitude, assessment.reasoning, assessment.verbal, assessment.coding].filter(
+          (score) => typeof score === 'number' && !Number.isNaN(score)
+        );
+        assessment.total = scores.length > 0 ? scores.reduce((a, b) => a + b, 0) / scores.length : 0;
       }
       assessment.percentage = assessment.total;
       assessment.remarks = getRemarks(assessment.total);
@@ -239,11 +241,13 @@ export const submitAssessment = async (assessmentData, adminId) => {
     } else {
       isNewAssessment = true;
       // Create new
-      const marks = [assessmentData.aptitude, assessmentData.reasoning, assessmentData.verbal, assessmentData.coding].filter(m => m !== undefined && m !== null);
+      const scores = [assessmentData.aptitude, assessmentData.reasoning, assessmentData.verbal, assessmentData.coding].filter(
+        (score) => typeof score === 'number' && !Number.isNaN(score)
+      );
       const computedTotal =
         assessmentData.total !== undefined && assessmentData.total !== null
           ? Number(assessmentData.total)
-          : marks.length > 0 ? marks.reduce((a, b) => a + b) / marks.length : 0;
+          : scores.length > 0 ? scores.reduce((a, b) => a + b, 0) / scores.length : 0;
 
       assessment = new WeeklyAssessment({
         studentId: assessmentData.studentId,

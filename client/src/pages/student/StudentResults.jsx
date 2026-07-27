@@ -113,11 +113,19 @@ export const StudentResults = () => {
               </div>
 
               {/* Marks Table */}
-              <div className="grid grid-cols-2 md:grid-cols-4 gap-4">
+              <div className="grid grid-cols-2 md:grid-cols-5 gap-4">
                 <div className="bg-gradient-to-br from-blue-50 to-blue-100 rounded-lg p-4">
-                  <p className="text-gray-600 text-sm">Aptitude & Reasoning</p>
+                  <p className="text-gray-600 text-sm">Aptitude</p>
                   <p className="text-3xl font-bold text-blue-600 mt-2">
                     {formatScore(assessment.aptitude)}
+                  </p>
+                  <p className="text-xs text-gray-500 mt-2">/100</p>
+                </div>
+
+                <div className="bg-gradient-to-br from-cyan-50 to-cyan-100 rounded-lg p-4">
+                  <p className="text-gray-600 text-sm">Reasoning</p>
+                  <p className="text-3xl font-bold text-cyan-600 mt-2">
+                    {formatScore(assessment.reasoning)}
                   </p>
                   <p className="text-xs text-gray-500 mt-2">/100</p>
                 </div>

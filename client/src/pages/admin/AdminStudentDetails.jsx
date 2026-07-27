@@ -75,11 +75,12 @@ export const AdminStudentDetails = () => {
     const verbal = Number(verbalValue);
     const coding = Number(codingValue);
 
-    if ([aptitude, reasoning, verbal, coding].some((value) => Number.isNaN(value))) {
+    const scores = [aptitude, reasoning, verbal, coding].filter((value) => !Number.isNaN(value));
+    if (scores.length === 0) {
       return '';
     }
 
-    return Math.round((aptitude + reasoning + verbal + coding) / 4);
+    return Math.round(scores.reduce((a, b) => a + b, 0) / scores.length);
   };
 
   const handleSave = async () => {
@@ -89,7 +90,8 @@ export const AdminStudentDetails = () => {
     const coding = Number(formState.coding);
     let total = formState.total === '' ? computeTotal(aptitude, reasoning, verbal, coding) : Number(formState.total);
 
-    if ([aptitude, reasoning, verbal, coding].some((value) => Number.isNaN(value) || value < 0 || value > 100)) {
+    const scores = [aptitude, reasoning, verbal, coding].filter((value) => !Number.isNaN(value));
+    if (scores.some((value) => value < 0 || value > 100)) {
       addToast('Scores must be numbers between 0 and 100.', 'error');
       return;
     }
@@ -247,24 +249,24 @@ export const AdminStudentDetails = () => {
                     const statusLabel = isSubmitted ? 'SUBMITTED' : 'NOT SUBMITTED';
 
                     return (
-                      <tr key={week} className="border-t last:border-b hover:bg-gray-50 transition">
-                        <td className="px-4 py-3 text-sm text-gray-800">{week}</td>
-                        <td className="px-4 py-3 text-sm text-gray-700">{assessment?.aptitude ?? '-'}</td>
-                        <td className="px-4 py-3 text-sm text-gray-700">{assessment?.reasoning ?? '-'}</td>
-                        <td className="px-4 py-3 text-sm text-gray-700">{assessment?.verbal ?? '-'}</td>
-                        <td className="px-4 py-3 text-sm text-gray-700">{assessment?.coding !== undefined ? formatScore(assessment.coding) : '-'}</td>
-                        <td className="px-4 py-3 text-sm text-gray-700">{assessment?.total !== undefined ? formatScore(assessment.total) : '-'}</td>
-                        <td className="px-4 py-3 text-sm font-medium text-gray-800">{statusLabel}</td>
-                        <td className="px-4 py-3 text-center">
-                          <button
-                            onClick={() => handleEdit(week)}
-                            className="inline-flex items-center gap-2 rounded-lg border border-blue-600 px-3 py-1 text-blue-600 hover:bg-blue-50"
-                          >
-                            <Edit className="w-4 h-4" />
-                            Edit
-                          </button>
-                        </td>
-                      </tr>
+              <tr key={week} className="border-t last:border-b hover:bg-gray-50 transition">
+                <td className="px-4 py-3 text-sm text-gray-800">{week}</td>
+                <td className="px-4 py-3 text-sm text-gray-700">{assessment?.aptitude ?? '-'}</td>
+                <td className="px-4 py-3 text-sm text-gray-700">{assessment?.reasoning ?? '-'}</td>
+                <td className="px-4 py-3 text-sm text-gray-700">{assessment?.verbal ?? '-'}</td>
+                <td className="px-4 py-3 text-sm text-gray-700">{assessment?.coding !== undefined ? formatScore(assessment.coding) : '-'}</td>
+                <td className="px-4 py-3 text-sm text-gray-700">{assessment?.total !== undefined ? formatScore(assessment.total) : '-'}</td>
+                <td className="px-4 py-3 text-sm font-medium text-gray-800">{statusLabel}</td>
+                <td className="px-4 py-3 text-center">
+                  <button
+                    onClick={() => handleEdit(week)}
+                    className="inline-flex items-center gap-2 rounded-lg border border-blue-600 px-3 py-1 text-blue-600 hover:bg-blue-50"
+                  >
+                    <Edit className="w-4 h-4" />
+                    Edit
+                  </button>
+                </td>
+              </tr>
                     );
                   });
                 })()}
@@ -289,9 +291,7 @@ export const AdminStudentDetails = () => {
               <div className="grid grid-cols-1 md:grid-cols-5 gap-4">
                 {['aptitude', 'reasoning', 'verbal', 'coding', 'total'].map((field) => (
                   <div key={field} className="space-y-2">
-                    <label className="block text-sm font-medium text-gray-700 capitalize">
-                      {field === 'coding' ? 'Programming' : field === 'total' ? 'Assessment Score' : field}
-                    </label>
+                    <label className="block text-sm font-medium text-gray-700 capitalize">{field === 'coding' ? 'Programming' : field}</label>
                     <input
                       type="number"
                       min="0"

@@ -73,6 +73,7 @@ export const getCurrentWeekAssessment = async (req, res) => {
         id: assessment._id,
         week: assessment.week,
         aptitude: assessment.aptitude,
+        reasoning: assessment.reasoning,
         verbal: assessment.verbal,
         coding: assessment.coding,
         total: assessment.total,
@@ -106,6 +107,7 @@ export const getStudentAssessments = async (req, res) => {
         id: a._id,
         week: a.week,
         aptitude: a.aptitude,
+        reasoning: a.reasoning,
         verbal: a.verbal,
         coding: a.coding,
         total: a.total,
@@ -148,6 +150,7 @@ export const getWeekAssessment = async (req, res) => {
         id: assessment._id,
         week: assessment.week,
         aptitude: assessment.aptitude,
+        reasoning: assessment.reasoning,
         verbal: assessment.verbal,
         coding: assessment.coding,
         total: assessment.total,
@@ -206,7 +209,7 @@ export const getSubmissionWindowsController = async (req, res) => {
 export const submitAssessmentController = async (req, res) => {
   try {
     const studentId = req.user.id;
-    const { week, aptitude, verbal, coding, total } = req.body;
+    const { week, aptitude, reasoning, verbal, coding, total } = req.body;
 
     if (!week) {
       return res.status(400).json({ success: false, message: 'week is required' });
@@ -224,6 +227,7 @@ export const submitAssessmentController = async (req, res) => {
 
     const isAllowed = {
       aptitude: submissionWindow.allowAptitude !== false,
+      reasoning: submissionWindow.allowReasoning !== false,
       verbal: submissionWindow.allowVerbal !== false,
       coding: submissionWindow.allowCoding !== false,
       total: submissionWindow.allowTotal !== false,
@@ -231,6 +235,10 @@ export const submitAssessmentController = async (req, res) => {
 
     if (!isAllowed.aptitude && aptitude !== undefined && aptitude !== null && aptitude !== '') {
       return res.status(403).json({ success: false, message: 'Aptitude entry is not allowed for this submission window.' });
+    }
+
+    if (!isAllowed.reasoning && reasoning !== undefined && reasoning !== null && reasoning !== '') {
+      return res.status(403).json({ success: false, message: 'Reasoning entry is not allowed for this submission window.' });
     }
 
     if (!isAllowed.verbal && verbal !== undefined && verbal !== null && verbal !== '') {
@@ -281,6 +289,10 @@ export const submitAssessmentController = async (req, res) => {
         aptitude === undefined || aptitude === null || aptitude === ''
           ? undefined
           : Number(aptitude),
+      reasoning:
+        reasoning === undefined || reasoning === null || reasoning === ''
+          ? undefined
+          : Number(reasoning),
       verbal:
         verbal === undefined || verbal === null || verbal === ''
           ? undefined
@@ -363,10 +375,10 @@ export const getSubmissionStatusController = async (req, res) => {
       success: true,
       status,
       allowAptitude: submissionWindow?.allowAptitude !== false,
+      allowReasoning: submissionWindow?.allowReasoning !== false,
       allowVerbal: submissionWindow?.allowVerbal !== false,
       allowCoding: submissionWindow?.allowCoding !== false,
       allowTotal: submissionWindow?.allowTotal !== false,
-
       reason,
       submissionWindow,
       alreadySubmitted: !!existingAssessment,

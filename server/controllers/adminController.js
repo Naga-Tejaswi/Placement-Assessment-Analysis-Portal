@@ -403,7 +403,6 @@ export const submitAssessmentController = async (req, res) => {
         week: assessment.week,
         total: assessment.total,
         aptitude: assessment.aptitude,
-        reasoning: assessment.reasoning,
         verbal: assessment.verbal,
         coding: assessment.coding,
         classRank: assessment.classRank,

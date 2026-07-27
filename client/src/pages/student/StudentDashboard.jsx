@@ -88,7 +88,7 @@ export const StudentDashboard = () => {
         // Initialize forms
         const formsMap = {};
         windowList.forEach(window => {
-          formsMap[window.week] = { aptitude: '', verbal: '', coding: '', total: '' };
+          formsMap[window.week] = { aptitude: '', reasoning: '', verbal: '', coding: '', total: '' };
         });
         setForms(formsMap);
 
@@ -121,7 +121,7 @@ export const StudentDashboard = () => {
 
   const validateScores = (week) => {
     const weekValues = forms[week] || {};
-    const fields = ['aptitude', 'verbal', 'coding', 'total'];
+    const fields = ['aptitude', 'reasoning', 'verbal', 'coding', 'total'];
 
     for (const field of fields) {
       const rawValue = weekValues[field];
@@ -151,6 +151,7 @@ export const StudentDashboard = () => {
       const payload = {
         week,
         aptitude: forms[week].aptitude === '' ? undefined : Number(forms[week].aptitude),
+        reasoning: forms[week].reasoning === '' ? undefined : Number(forms[week].reasoning),
         verbal: forms[week].verbal === '' ? undefined : Number(forms[week].verbal),
         coding: forms[week].coding === '' ? undefined : Number(forms[week].coding),
         total: forms[week].total === '' ? undefined : Number(forms[week].total),
@@ -178,7 +179,7 @@ export const StudentDashboard = () => {
       // Clear form
       setForms(prev => ({
         ...prev,
-        [week]: { aptitude: '', verbal: '', coding: '' }
+        [week]: { aptitude: '', reasoning: '', verbal: '', coding: '', total: '' }
       }));
     } catch (err) {
       addToast(err.response?.data?.message || 'Submission failed', 'error');
@@ -190,7 +191,7 @@ export const StudentDashboard = () => {
   const handleReset = (week) => {
     setForms(prev => ({
       ...prev,
-      [week]: { aptitude: '', verbal: '', coding: '', total: '' }
+      [week]: { aptitude: '', reasoning: '', verbal: '', coding: '', total: '' }
     }));
   };
 
@@ -408,7 +409,7 @@ export const StudentDashboard = () => {
                     {/* Submission Form - If Open and Not Submitted */}
                     {isOpen && !isSubmitted && (
                       <>
-                        <div className="grid grid-cols-1 md:grid-cols-4 gap-4 mb-4">
+                        <div className="grid grid-cols-1 md:grid-cols-5 gap-4 mb-4">
                           <div>
                             <label className="text-sm font-medium text-gray-700">Aptitude</label>
                             <input
@@ -423,6 +424,24 @@ export const StudentDashboard = () => {
                               className={`w-full mt-1 p-2 border rounded-lg focus:ring-2 focus:ring-blue-500 focus:border-transparent ${status.allowAptitude === false ? 'bg-gray-100 cursor-not-allowed' : ''}`}
                             />
                             {status.allowAptitude === false && (
+                              <p className="text-xs text-red-600 mt-1">Disabled by admin</p>
+                            )}
+                          </div>
+
+                          <div>
+                            <label className="text-sm font-medium text-gray-700">Reasoning</label>
+                            <input
+                              type="text"
+                              inputMode="numeric"
+                              pattern="[0-9]*"
+                              maxLength="3"
+                              placeholder="0-100"
+                              value={forms[week]?.reasoning || ''}
+                              onChange={(e) => handleInputChange(week, 'reasoning', e.target.value)}
+                              disabled={status.allowReasoning === false}
+                              className={`w-full mt-1 p-2 border rounded-lg focus:ring-2 focus:ring-blue-500 focus:border-transparent ${status.allowReasoning === false ? 'bg-gray-100 cursor-not-allowed' : ''}`}
+                            />
+                            {status.allowReasoning === false && (
                               <p className="text-xs text-red-600 mt-1">Disabled by admin</p>
                             )}
                           </div>
