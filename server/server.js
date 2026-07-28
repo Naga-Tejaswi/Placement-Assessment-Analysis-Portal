@@ -15,7 +15,23 @@ const __filename = fileURLToPath(import.meta.url);
 const __dirname = path.dirname(__filename);
 
 // Load environment variables
-dotenv.config();
+dotenv.config({ path: path.join(__dirname, '.env') });
+
+const normalizeEmailConfig = () => {
+  if (process.env.EMAIL_USER) {
+    process.env.EMAIL_USER = process.env.EMAIL_USER.trim();
+  }
+
+  if (process.env.EMAIL_PASSWORD) {
+    process.env.EMAIL_PASSWORD = process.env.EMAIL_PASSWORD.replace(/\s+/g, '');
+  }
+
+  if (process.env.EMAIL_SERVICE) {
+    process.env.EMAIL_SERVICE = process.env.EMAIL_SERVICE.trim().toLowerCase();
+  }
+};
+
+normalizeEmailConfig();
 
 // Initialize Express app
 const app = express();

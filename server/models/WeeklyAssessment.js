@@ -10,7 +10,8 @@ const weeklyAssessmentSchema = new mongoose.Schema(
     week: {
       type: String,
       required: [true, 'Please provide week'],
-      enum: ['Week 1', 'Week 2', 'Week 3', 'Grand Test'],
+      // Windows are admin-configurable, so their titles must not be restricted here.
+      trim: true,
     },
     aptitude: {
       type: Number,
